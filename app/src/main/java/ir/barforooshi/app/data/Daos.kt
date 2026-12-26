@@ -187,7 +187,7 @@ abstract class OperationsDao {
             JournalLineEntity(entryId = journalId, accountCode = "2101", debitRial = 0, creditRial = totalCost)
         ))
         insertAudit(AuditLogEntity(entityType = "ITEM_PURCHASE", entityId = purchaseId, action = "CREATE",
-            detail = "کالا $itemId؛ وزن $weightGrams گرم؛ فی $unitPriceRial؛ تخلیه $unloadingCostRial"))
+            detail = "کالا $itemId؛ وزن $weightGrams گرم؛ فی $unitPriceRialPerKg؛ تخلیه $unloadingCostRial"))
         return purchaseId
     }
 
@@ -258,10 +258,16 @@ abstract class OperationsDao {
         ))
         if (cargo.arrangement == "PURCHASED") {
             val purchase = if (sale.itemId != null) getItemPurchase(sale.itemId) else null
-            val legacyPurchase = if (purchase == null) getPurchase(sale.cargoFileId) else null
-            val costBasis = purchase ?: legacyPurchase ?: error("ابتدا خرید همین کالا را ثبت کنید.")
-            val costPerKgIncludingUnload = costBasis.totalCostRial.toDouble() / (costBasis.purchasedWeightGrams / 1000.0)
-            val costOfSale = Math.round(costPerKgIncludingUnload * (sale.soldWeightGrams / 1000.0))
+            val (purchaseTotalCostRial, purchasedWeightGrams) = if (purchase != null) {
+                purchase.totalCostRial to purchase.purchasedWeightGrams
+            } else {
+                val legacyPurchase = getPurchase(sale.cargoFileId)
+                    ?: error("ابتدا خرید همین کالا را ثبت کنید.")
+                legacyPurchase.totalCostRial to legacyPurchase.purchasedWeightGrams
+            }
+            val costOfSale = Math.round(
+                purchaseTotalCostRial.toDouble() * sale.soldWeightGrams / purchasedWeightGrams
+            )
             insertJournalLines(listOf(
                 JournalLineEntity(entryId = journalId, accountCode = "1101", debitRial = sale.grossAmountRial, creditRial = 0, personId = sale.buyerPersonId),
                 JournalLineEntity(entryId = journalId, accountCode = "4101", debitRial = 0, creditRial = sale.grossAmountRial),
@@ -310,9 +316,16 @@ abstract class OperationsDao {
         ))
         if (cargo.arrangement == "PURCHASED") {
             val purchase = if (sale.itemId != null) getItemPurchase(sale.itemId) else null
-            val costBasis = purchase ?: getPurchase(sale.cargoFileId) ?: error("اطلاعات خرید این کالا موجود نیست.")
-            val unitCost = costBasis.totalCostRial.toDouble() / costBasis.purchasedWeightGrams
-            val restoredCost = Math.round(unitCost * returnedWeightGrams)
+            val (purchaseTotalCostRial, purchasedWeightGrams) = if (purchase != null) {
+                purchase.totalCostRial to purchase.purchasedWeightGrams
+            } else {
+                val legacyPurchase = getPurchase(sale.cargoFileId)
+                    ?: error("اطلاعات خرید این کالا موجود نیست.")
+                legacyPurchase.totalCostRial to legacyPurchase.purchasedWeightGrams
+            }
+            val restoredCost = Math.round(
+                purchaseTotalCostRial.toDouble() * returnedWeightGrams / purchasedWeightGrams
+            )
             insertJournalLines(listOf(
                 JournalLineEntity(entryId = journalId, accountCode = "4190", debitRial = returnAmountRial, creditRial = 0, personId = sale.buyerPersonId),
                 JournalLineEntity(entryId = journalId, accountCode = "1101", debitRial = 0, creditRial = returnAmountRial, personId = sale.buyerPersonId),
