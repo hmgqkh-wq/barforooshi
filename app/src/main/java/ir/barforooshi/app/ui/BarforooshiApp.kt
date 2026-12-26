@@ -1,5 +1,6 @@
 package ir.barforooshi.app.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.widget.Toast
@@ -26,74 +27,207 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 private data class Module(val title: String, val subtitle: String, val icon: androidx.compose.ui.graphics.vector.ImageVector)
+private data class MenuEntry(val title: String, val subtitle: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val target: String? = null)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BarforooshiApp(database: AppDatabase) {
     var selected by remember { mutableStateOf("داشبورد") }
+    val navigation = remember { mutableStateListOf<String>() }
     val scope = rememberCoroutineScope()
     val people by database.personDao().observeAll().collectAsState(initial = emptyList())
     val cargos by database.cargoDao().observeAll().collectAsState(initial = emptyList())
-    val modules = listOf(
-        Module("اشخاص و صاحبان بار", "تعریف صاحب بار، خریدار، راننده و شریک", Icons.Default.People),
-        Module("پرونده‌های بار", "ایجاد پرونده خریداری یا حق‌العمل‌کاری", Icons.Default.Inventory),
-        Module("ورود و باسکول", "ثبت وزن ناخالص، خالی و خالص", Icons.Default.Scale),
-        Module("ثبت افت", "کسر افت از موجودی قابل فروش", Icons.Default.RemoveCircle),
-        Module("خرید", "ثبت فی خرید و هزینه تخلیه", Icons.Default.ShoppingCart),
-        Module("فروش", "فاکتور فروش و فروش نقدی/نسیه", Icons.Default.PointOfSale),
-        Module("برگشت از فروش", "ثبت برگشت کالا و اصلاح موجودی", Icons.Default.Replay),
-        Module("صافی و تسویه", "حق‌العمل، کرایه و تسویه صاحبان بار", Icons.Default.Calculate),
-        Module("مالی و حسابداری", "صندوق، بانک، دریافت، پرداخت و اسناد", Icons.Default.AccountBalance),
-        Module("خزانه و چک‌ها", "ثبت چک، وصول و پرداخت، انتقال داخلی و مانده حساب‌ها", Icons.Default.ReceiptLong),
-        Module("گزارش‌ها", "دفتر کل، دفتر معین، تراز آزمایشی و گردش اشخاص", Icons.Default.Assessment),
-        Module("تنظیمات و پشتیبان‌گیری", "اطلاعات پایه و تهیه نسخه پشتیبان", Icons.Default.Settings)
+
+    fun open(destination: String) {
+        if (destination != selected) {
+            navigation.add(selected)
+            selected = destination
+        }
+    }
+    fun goBack() {
+        selected = if (navigation.isNotEmpty()) navigation.removeAt(navigation.lastIndex) else "داشبورد"
+    }
+    val context = LocalContext.current
+    BackHandler(enabled = true) {
+        if (selected != "داشبورد") goBack()
+        else Toast.makeText(context, "در صفحه اصلی هستید", Toast.LENGTH_SHORT).show()
+    }
+
+    val sections = listOf(
+        MenuEntry("عملیات بار", "بارنامه، موجودی، خرید و باسکول", Icons.Default.Inventory),
+        MenuEntry("فروش", "فاکتور، فروش نقدی و نسیه و مطالبات", Icons.Default.PointOfSale),
+        MenuEntry("صافی و تسویه", "محاسبه افت، حق‌العمل و تسویه صاحبان بار", Icons.Default.Calculate),
+        MenuEntry("اشخاص و حساب‌ها", "صاحبان بار، خریداران، رانندگان و شرکا", Icons.Default.People),
+        MenuEntry("مالی و حسابداری", "صندوق، بانک، دریافت، پرداخت و چک‌ها", Icons.Default.AccountBalance),
+        MenuEntry("گزارشات", "گزارش‌های مدیریتی و حسابداری", Icons.Default.Assessment),
+        MenuEntry("تنظیمات", "اطلاعات پایه، پشتیبان‌گیری و مدیریت برنامه", Icons.Default.Settings)
     )
-    Scaffold(topBar = {
-        TopAppBar(
-            title = { Text("مدیریت بارفروشی", fontWeight = FontWeight.Bold) },
-            navigationIcon = { if (selected != "داشبورد") IconButton(onClick = { selected = "داشبورد" }) { Icon(Icons.Default.ArrowForward, "بازگشت") } }
+    val menus = mapOf(
+        "عملیات بار" to listOf(
+            MenuEntry("ثبت بارنامه", "ایجاد پرونده و ثبت مشخصات بار", Icons.Default.NoteAdd, "پرونده‌های بار"),
+            MenuEntry("بارهای موجود", "مشاهده پرونده‌ها و وضعیت موجودی", Icons.Default.Inventory2, "پرونده‌های بار"),
+            MenuEntry("خریدها", "ثبت خرید و قیمت کالا", Icons.Default.ShoppingCart, "خرید"),
+            MenuEntry("بارهای حق‌العمل‌کاری", "پرونده‌های امانی و درصد توافقی", Icons.Default.Assignment, "پرونده‌های بار"),
+            MenuEntry("باسکول‌ها", "ثبت وزن ورودی و اطلاعات توزین", Icons.Default.Scale, "ورود و باسکول"),
+            MenuEntry("کرایه رانندگان", "کرایه حمل و پرداختی راننده", Icons.Default.LocalShipping, "مالی و حسابداری")
+        ),
+        "فروش" to listOf(
+            MenuEntry("ثبت فروش", "صدور فاکتور و انتخاب پرونده بار", Icons.Default.AddShoppingCart, "فروش"),
+            MenuEntry("فروش‌های نقدی", "فاکتورهای تسویه‌شده", Icons.Default.Payments, "فروش"),
+            MenuEntry("فروش‌های نسیه", "فاکتورها و مطالبات باز", Icons.Default.RequestQuote, "فروش"),
+            MenuEntry("خریداران", "مدیریت اطلاعات خریداران", Icons.Default.People, "اشخاص و صاحبان بار"),
+            MenuEntry("مانده فروش", "مشاهده مانده مطالبات", Icons.Default.AccountBalanceWallet, "گزارش‌ها"),
+            MenuEntry("برگشت از فروش", "ثبت کالای برگشتی", Icons.Default.Replay, "برگشت از فروش")
+        ),
+        "صافی و تسویه" to listOf(
+            MenuEntry("صافی بارهای خریداری‌شده", "محاسبه بهای خرید، فروش و سود", Icons.Default.Calculate, "صافی و تسویه"),
+            MenuEntry("صافی صاحبان بار", "صورت‌حساب صاحب بار", Icons.Default.ReceiptLong, "صافی و تسویه"),
+            MenuEntry("محاسبه افت", "ثبت افت و ضایعات کالا", Icons.Default.RemoveCircle, "ثبت افت"),
+            MenuEntry("حق‌العمل و کسورات", "درصد توافقی و هزینه‌های بار", Icons.Default.Percent, "صافی و تسویه"),
+            MenuEntry("تسویه نهایی", "ثبت پرداخت و مانده تسویه", Icons.Default.PriceCheck, "صافی و تسویه"),
+            MenuEntry("چاپ صافی", "صورت‌حساب تفصیلی", Icons.Default.Print, "صافی و تسویه")
+        ),
+        "اشخاص و حساب‌ها" to listOf(
+            MenuEntry("صاحبان بار و فروشندگان", "ثبت و مشاهده اشخاص", Icons.Default.Person, "اشخاص و صاحبان بار"),
+            MenuEntry("خریداران", "اطلاعات خریداران", Icons.Default.People, "اشخاص و صاحبان بار"),
+            MenuEntry("رانندگان", "اطلاعات رانندگان", Icons.Default.LocalShipping, "اشخاص و صاحبان بار"),
+            MenuEntry("شرکا", "اطلاعات شرکا", Icons.Default.Groups, "اشخاص و صاحبان بار"),
+            MenuEntry("بدهکاران و بستانکاران", "مانده حساب اشخاص", Icons.Default.AccountBalanceWallet, "گزارش‌ها"),
+            MenuEntry("گردش حساب اشخاص", "دریافت، پرداخت و مانده", Icons.Default.History, "گزارش‌ها")
+        ),
+        "مالی و حسابداری" to listOf(
+            MenuEntry("صندوق و بانک‌ها", "موجودی و گردش حساب‌ها", Icons.Default.AccountBalance, "مالی و حسابداری"),
+            MenuEntry("دریافت و پرداخت", "ثبت اسناد مالی", Icons.Default.SwapHoriz, "مالی و حسابداری"),
+            MenuEntry("چک‌های دریافتی و پرداختی", "سررسید، وصول و وضعیت چک", Icons.Default.ReceiptLong, "خزانه و چک‌ها"),
+            MenuEntry("هزینه‌ها", "ثبت هزینه‌های عمومی و بار", Icons.Default.Payments, "مالی و حسابداری"),
+            MenuEntry("آورده و برداشت شرکا", "سرمایه و حساب جاری شرکا", Icons.Default.Groups, "مالی و حسابداری"),
+            MenuEntry("گردش حساب و دفاتر", "دفتر کل و معین", Icons.Default.MenuBook, "گزارش‌ها")
+        ),
+        "گزارشات" to listOf(
+            MenuEntry("تراز روزانه و ماهانه", "خلاصه عملکرد دوره", Icons.Default.CalendarMonth, "گزارش‌ها"),
+            MenuEntry("سود و زیان", "درآمد، بهای خرید و هزینه‌ها", Icons.Default.TrendingUp, "گزارش‌ها"),
+            MenuEntry("گزارش بارها و موجودی", "وزن، افت و مانده کالا", Icons.Default.Inventory, "گزارش‌ها"),
+            MenuEntry("گزارش فروش و صافی", "فاکتورها و تسویه‌ها", Icons.Default.Assessment, "گزارش‌ها"),
+            MenuEntry("گزارش چک‌ها", "سررسید و وضعیت اسناد", Icons.Default.ReceiptLong, "گزارش‌ها"),
+            MenuEntry("گزارش شرکا", "آورده، برداشت و سهم سود", Icons.Default.Groups, "گزارش‌ها")
+        ),
+        "تنظیمات" to listOf(
+            MenuEntry("پشتیبان‌گیری و بازیابی", "ذخیره امن و بازیابی اطلاعات", Icons.Default.Backup, "تنظیمات و پشتیبان‌گیری"),
+            MenuEntry("تعریف کالا و بسته‌بندی", "مدیریت اطلاعات پایه کالا", Icons.Default.Category),
+            MenuEntry("کاربران و سطح دسترسی", "مدیریت کاربران برنامه", Icons.Default.AdminPanelSettings),
+            MenuEntry("تنظیمات چاپ", "سربرگ و خروجی اسناد", Icons.Default.Print),
+            MenuEntry("تاریخچه عملیات", "پیگیری تغییرات و فعالیت‌ها", Icons.Default.History)
         )
-    }) { padding ->
-        when (selected) {
-            "اشخاص و صاحبان بار" -> PeopleScreen(database, people, Modifier.padding(padding))
-            "پرونده‌های بار" -> CargoScreen(database, people, cargos, Modifier.padding(padding))
-            "ورود و باسکول" -> IntakeScreen(database, cargos, Modifier.padding(padding))
-            "ثبت افت" -> LossScreen(database, cargos, Modifier.padding(padding))
-            "خرید" -> PurchaseScreen(database, cargos, Modifier.padding(padding))
-            "فروش" -> SalesScreen(database, people, cargos, Modifier.padding(padding))
-            "برگشت از فروش" -> ReturnScreen(database, Modifier.padding(padding))
-            "صافی و تسویه" -> SettlementScreen(database, cargos, Modifier.padding(padding))
-            "مالی و حسابداری" -> MoneyScreen(database, people, cargos, Modifier.padding(padding))
-            "خزانه و چک‌ها" -> TreasuryScreen(database, people, Modifier.padding(padding))
-            "گزارش‌ها" -> FinancialReportsScreen(database, people, cargos, Modifier.padding(padding))
-            "تنظیمات و پشتیبان‌گیری" -> BackupSettingsScreen(database, Modifier.padding(padding))
-            else -> LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(padding),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                item {
-                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
-                        Column(Modifier.fillMaxWidth().padding(18.dp)) {
-                            Text("داشبورد", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                            Text("نسخه توسعه‌ای ۰.۱۴ · خرید، موجودی و فروش تفکیک‌شده بر اساس ردیف کالا")
-                            Text("اشخاص: ${people.size}  |  پرونده‌ها: ${cargos.size}", style = MaterialTheme.typography.bodySmall)
-                        }
+    )
+
+    val isSection = selected.startsWith("منو:")
+    val sectionTitle = selected.removePrefix("منو:")
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text(if (selected == "داشبورد") "بارفروشی" else if (isSection) sectionTitle else selected, fontWeight = FontWeight.Bold)
+                        if (selected == "داشبورد") Text("سامانه مدیریت و حسابداری", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                },
+                navigationIcon = {
+                    if (selected != "داشبورد") IconButton(onClick = { goBack() }) {
+                        Icon(Icons.Default.ArrowForward, contentDescription = "بازگشت به منوی قبل")
                     }
                 }
-                items(modules) { module ->
-                    Card(onClick = { selected = module.title }) {
-                        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(module.icon, null, tint = MaterialTheme.colorScheme.primary)
-                            Spacer(Modifier.width(14.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(module.title, fontWeight = FontWeight.SemiBold)
-                                Text(module.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            )
+        }
+    ) { padding ->
+        when {
+            selected == "اشخاص و صاحبان بار" -> PeopleScreen(database, people, Modifier.padding(padding))
+            selected == "پرونده‌های بار" -> CargoScreen(database, people, cargos, Modifier.padding(padding))
+            selected == "ورود و باسکول" -> IntakeScreen(database, cargos, Modifier.padding(padding))
+            selected == "ثبت افت" -> LossScreen(database, cargos, Modifier.padding(padding))
+            selected == "خرید" -> PurchaseScreen(database, cargos, Modifier.padding(padding))
+            selected == "فروش" -> SalesScreen(database, people, cargos, Modifier.padding(padding))
+            selected == "برگشت از فروش" -> ReturnScreen(database, Modifier.padding(padding))
+            selected == "صافی و تسویه" -> SettlementScreen(database, cargos, Modifier.padding(padding))
+            selected == "مالی و حسابداری" -> MoneyScreen(database, people, cargos, Modifier.padding(padding))
+            selected == "خزانه و چک‌ها" -> TreasuryScreen(database, people, Modifier.padding(padding))
+            selected == "گزارش‌ها" -> FinancialReportsScreen(database, people, cargos, Modifier.padding(padding))
+            selected == "تنظیمات و پشتیبان‌گیری" -> BackupSettingsScreen(database, Modifier.padding(padding))
+            selected == "داشبورد" -> {
+                Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer), shape = MaterialTheme.shapes.extraLarge) {
+                        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("خوش آمدید", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                            Text("مدیریت یکپارچه عملیات بار، فروش و امور مالی", style = MaterialTheme.typography.bodyMedium)
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                AssistChip(onClick = { open("عملیات بار") }, label = { Text("ثبت و پیگیری بار") }, leadingIcon = { Icon(Icons.Default.Add, null) })
+                                AssistChip(onClick = { open("فروش") }, label = { Text("ثبت فروش") }, leadingIcon = { Icon(Icons.Default.PointOfSale, null) })
                             }
-                            Icon(Icons.Default.ChevronLeft, null)
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        SummaryTile("اشخاص", people.size.toString(), Icons.Default.People, Modifier.weight(1f))
+                        SummaryTile("پرونده‌های بار", cargos.size.toString(), Icons.Default.Inventory, Modifier.weight(1f))
+                    }
+                    Text("بخش‌های اصلی", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    sections.chunked(2).forEach { pair ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            pair.forEach { item ->
+                                Card(onClick = { open("منو:${item.title}") }, modifier = Modifier.weight(1f), shape = MaterialTheme.shapes.large) {
+                                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        Icon(item.icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(30.dp))
+                                        Text(item.title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                                        Text(item.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { Icon(Icons.Default.ChevronLeft, null, tint = MaterialTheme.colorScheme.primary) }
+                                    }
+                                }
+                            }
+                            if (pair.size == 1) Spacer(Modifier.weight(1f))
                         }
                     }
                 }
+            }
+            isSection -> {
+                val entries = menus[sectionTitle].orEmpty()
+                LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    item { Text("امکانات $sectionTitle", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
+                    items(entries) { entry ->
+                        Card(onClick = { open(entry.target ?: entry.title) }, shape = MaterialTheme.shapes.large) {
+                            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.secondaryContainer) {
+                                    Icon(entry.icon, null, Modifier.padding(11.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                                }
+                                Spacer(Modifier.width(14.dp))
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(entry.title, fontWeight = FontWeight.SemiBold)
+                                    Text(entry.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Icon(Icons.Default.ChevronLeft, null)
+                            }
+                        }
+                    }
+                }
+            }
+            else -> {
+                Column(Modifier.fillMaxSize().padding(padding).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(Icons.Default.Construction, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
+                    Text(selected, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text("این بخش در نقشه راه برنامه تعریف شده است، اما فرم اجرایی و اتصال اطلاعات آن هنوز پیاده‌سازی نشده است.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedButton(onClick = { goBack() }) { Text("بازگشت به منوی قبل") }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SummaryTile(title: String, value: String, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier = Modifier) {
+    Card(modifier, shape = MaterialTheme.shapes.large) {
+        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(10.dp))
+            Column {
+                Text(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text(title, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
