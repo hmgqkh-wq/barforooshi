@@ -13,8 +13,8 @@ android {
         applicationId = "ir.barforooshi.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 27
-        versionName = "0.27.0"
+        versionCode = 28
+        versionName = "0.28.0"
     }
 
     buildFeatures { compose = true }
@@ -42,3 +42,8 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
+
+
+## نسخه ۰٫۲۸٫۰ — بازچینی منو بر اساس فلوچارت
+
+برای جزئیات تغییرات، فایل `CHANGELOG_MIVE_028_FA.md` را ببینید.
