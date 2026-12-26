@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Transaction
+import androidx.room.OnConflictStrategy
 import kotlinx.coroutines.flow.Flow
 import ir.barforooshi.app.domain.FinancialRules
 
@@ -66,6 +67,7 @@ abstract class OperationsDao {
     @Insert abstract suspend fun insertJournalEntry(entry: JournalEntryEntity): Long
     @Insert abstract suspend fun insertJournalLines(lines: List<JournalLineEntity>)
     @Insert abstract suspend fun insertAudit(log: AuditLogEntity)
+    @Query("SELECT * FROM audit_logs ORDER BY createdAt DESC LIMIT 500") abstract fun observeAuditLogs(): Flow<List<AuditLogEntity>>
     @Insert abstract suspend fun insertPurchase(record: PurchaseRecordEntity): Long
     @Insert abstract suspend fun insertItemPurchase(record: ItemPurchaseRecordEntity): Long
     @Insert abstract suspend fun insertReturn(ret: SaleReturnEntity): Long
@@ -607,4 +609,90 @@ interface FinancialReportsDao {
         GROUP BY p.id,p.name,l.accountCode,a.title HAVING SUM(l.debitRial-l.creditRial) != 0
         ORDER BY p.name,l.accountCode""")
     fun observePartyBalances(): Flow<List<PartyBalanceRow>>
+}
+
+/** DAO توسعه‌یافته برای اشخاص چندنقشی، حساب‌های بانکی، هزینه‌ها و شرکا. */
+@Dao
+abstract class ExtendedFinanceDao {
+    @Query("SELECT * FROM operational_settings WHERE settingKey LIKE :prefix ORDER BY settingValue")
+    abstract fun observeOperationalSettings(prefix: String): Flow<List<OperationalSettingEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun saveOperationalSetting(item: OperationalSettingEntity)
+
+    @Query("DELETE FROM operational_settings WHERE settingKey = :key")
+    abstract suspend fun deleteOperationalSetting(key: String)
+    @Insert abstract suspend fun insertPersonRoleInternal(item: PersonRoleEntity): Long
+    @Insert abstract suspend fun insertBankAccountInternal(item: BankAccountEntity): Long
+    @Insert abstract suspend fun insertExpenseInternal(item: ExpenseRecordEntity): Long
+    @Insert abstract suspend fun insertShareholderProfileInternal(item: ShareholderProfileEntity): Long
+    @Insert abstract suspend fun insertShareholderTransactionInternal(item: ShareholderTransactionEntity): Long
+    @Insert abstract suspend fun insertJournalEntryInternal(item: JournalEntryEntity): Long
+    @Insert abstract suspend fun insertJournalLinesInternal(items: List<JournalLineEntity>)
+    @Insert abstract suspend fun insertAuditInternal(item: AuditLogEntity)
+    @Insert abstract suspend fun insertBankAccount(item: BankAccountEntity): Long
+    @Insert abstract suspend fun insertShareholderProfile(item: ShareholderProfileEntity): Long
+
+    @Query("SELECT * FROM person_roles WHERE personId=:personId ORDER BY role")
+    abstract fun observePersonRoles(personId: Long): Flow<List<PersonRoleEntity>>
+    @Query("SELECT * FROM bank_accounts WHERE isActive=1 ORDER BY title")
+    abstract fun observeBankAccounts(): Flow<List<BankAccountEntity>>
+    @Query("SELECT * FROM expense_records ORDER BY createdAt DESC")
+    abstract fun observeExpenses(): Flow<List<ExpenseRecordEntity>>
+    @Query("SELECT * FROM shareholder_profiles ORDER BY personId")
+    abstract fun observeShareholderProfiles(): Flow<List<ShareholderProfileEntity>>
+    @Query("SELECT * FROM shareholder_transactions WHERE personId=:personId ORDER BY createdAt DESC")
+    abstract fun observeShareholderTransactions(personId: Long): Flow<List<ShareholderTransactionEntity>>
+    @Query("SELECT COALESCE(SUM(amountRial),0) FROM expense_records WHERE cargoFileId=:cargoId")
+    abstract suspend fun cargoExpenses(cargoId: Long): Long
+
+    @Transaction
+    open suspend fun addPersonRole(item: PersonRoleEntity): Long {
+        require(item.role in setOf("OWNER", "BUYER", "DRIVER", "PARTNER", "SUPPLIER"))
+        require(item.personId > 0)
+        return insertPersonRoleInternal(item)
+    }
+
+    @Transaction
+    open suspend fun addExpense(item: ExpenseRecordEntity, entryNumber: String): Long {
+        require(item.amountRial > 0) { "مبلغ هزینه باید بیشتر از صفر باشد." }
+        require(item.title.isNotBlank()) { "عنوان هزینه الزامی است." }
+        require(item.paymentAccountCode in setOf("1001", "1002")) { "حساب پرداخت نامعتبر است." }
+        val id = insertExpenseInternal(item)
+        val entryId = insertJournalEntryInternal(JournalEntryEntity(
+            entryNumber = entryNumber, sourceType = "EXPENSE", sourceId = id,
+            description = "هزینه: ${item.title}"
+        ))
+        insertJournalLinesInternal(listOf(
+            JournalLineEntity(entryId = entryId, accountCode = "5300", debitRial = item.amountRial, creditRial = 0, personId = item.personId),
+            JournalLineEntity(entryId = entryId, accountCode = item.paymentAccountCode, debitRial = 0, creditRial = item.amountRial, personId = item.personId)
+        ))
+        insertAuditInternal(AuditLogEntity(entityType = "EXPENSE", entityId = id, action = "CREATE", detail = "ثبت هزینه ${item.amountRial} ریال"))
+        return id
+    }
+
+    @Transaction
+    open suspend fun addShareholderCapital(item: ShareholderTransactionEntity, entryNumber: String): Long {
+        require(item.personId > 0 && item.amountRial > 0) { "شریک و مبلغ معتبر الزامی است." }
+        require(item.transactionType == "CONTRIBUTION" || item.transactionType == "WITHDRAWAL") {
+            "در این عملیات فقط آورده و برداشت قابل ثبت است؛ تخصیص سود و زیان نیازمند بستن دوره مالی است."
+        }
+        require(item.accountCode in setOf("1001", "1002")) { "حساب صندوق یا بانک را انتخاب کنید." }
+        val id = insertShareholderTransactionInternal(item)
+        val entryId = insertJournalEntryInternal(JournalEntryEntity(
+            entryNumber = entryNumber, sourceType = "SHAREHOLDER_${item.transactionType}", sourceId = id,
+            description = if (item.transactionType == "CONTRIBUTION") "آورده شریک" else "برداشت شریک"
+        ))
+        val capitalCode = if (item.transactionType == "CONTRIBUTION") "3101" else "3102"
+        val lines = if (item.transactionType == "CONTRIBUTION") listOf(
+            JournalLineEntity(entryId = entryId, accountCode = item.accountCode, debitRial = item.amountRial, creditRial = 0),
+            JournalLineEntity(entryId = entryId, accountCode = capitalCode, debitRial = 0, creditRial = item.amountRial, personId = item.personId)
+        ) else listOf(
+            JournalLineEntity(entryId = entryId, accountCode = capitalCode, debitRial = item.amountRial, creditRial = 0, personId = item.personId),
+            JournalLineEntity(entryId = entryId, accountCode = item.accountCode, debitRial = 0, creditRial = item.amountRial)
+        )
+        insertJournalLinesInternal(lines)
+        insertAuditInternal(AuditLogEntity(entityType = "SHAREHOLDER", entityId = id, action = item.transactionType, detail = "مبلغ ${item.amountRial} ریال"))
+        return id
+    }
 }

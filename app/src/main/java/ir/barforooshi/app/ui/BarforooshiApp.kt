@@ -5,6 +5,14 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.widget.Toast
 import androidx.compose.foundation.layout.*
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
@@ -35,6 +43,8 @@ fun BarforooshiApp(database: AppDatabase) {
     var selected by remember { mutableStateOf("داشبورد") }
     val navigation = remember { mutableStateListOf<String>() }
     val scope = rememberCoroutineScope()
+    var rightMenuExpanded by remember { mutableStateOf(false) }
+    var leftMenuExpanded by remember { mutableStateOf(false) }
     val people by database.personDao().observeAll().collectAsState(initial = emptyList())
     val cargos by database.cargoDao().observeAll().collectAsState(initial = emptyList())
 
@@ -69,7 +79,12 @@ fun BarforooshiApp(database: AppDatabase) {
             MenuEntry("خریدها", "ثبت خرید و قیمت کالا", Icons.Default.ShoppingCart, "خرید"),
             MenuEntry("بارهای حق‌العمل‌کاری", "پرونده‌های امانی و درصد توافقی", Icons.Default.Assignment, "پرونده‌های بار"),
             MenuEntry("باسکول‌ها", "ثبت وزن ورودی و اطلاعات توزین", Icons.Default.Scale, "ورود و باسکول"),
-            MenuEntry("کرایه رانندگان", "کرایه حمل و پرداختی راننده", Icons.Default.LocalShipping, "مالی و حسابداری")
+            MenuEntry("کرایه رانندگان", "کرایه حمل و پرداختی راننده", Icons.Default.LocalShipping, "مالی و حسابداری"),
+            MenuEntry("مشخصات بارنامه", "شماره پرونده، تاریخ‌ها، صاحب بار، راننده، پلاک و کالا", Icons.Default.Description),
+            MenuEntry("تعداد و وزن ورودی", "تعداد اولیه، وزن بار و نوع مالکیت", Icons.Default.Scale),
+            MenuEntry("کرایه و مدارک بار", "کرایه کل، پرداختی، مانده و پیوست مدارک", Icons.Default.AttachFile),
+            MenuEntry("باسکول شهرستان و تهران", "وزن پر، وزن خالی، خالص و اختلاف دو باسکول", Icons.Default.Scale),
+            MenuEntry("موجودی و وضعیت پرونده", "موجودی اولیه، فروش، افت، ضایعات و مانده", Icons.Default.Inventory)
         ),
         "فروش" to listOf(
             MenuEntry("ثبت فروش", "صدور فاکتور و انتخاب پرونده بار", Icons.Default.AddShoppingCart, "فروش"),
@@ -77,7 +92,11 @@ fun BarforooshiApp(database: AppDatabase) {
             MenuEntry("فروش‌های نسیه", "فاکتورها و مطالبات باز", Icons.Default.RequestQuote, "فروش"),
             MenuEntry("خریداران", "مدیریت اطلاعات خریداران", Icons.Default.People, "اشخاص و صاحبان بار"),
             MenuEntry("مانده فروش", "مشاهده مانده مطالبات", Icons.Default.AccountBalanceWallet, "گزارش‌ها"),
-            MenuEntry("برگشت از فروش", "ثبت کالای برگشتی", Icons.Default.Replay, "برگشت از فروش")
+            MenuEntry("برگشت از فروش", "ثبت کالای برگشتی", Icons.Default.Replay, "برگشت از فروش"),
+            MenuEntry("جزئیات فاکتور فروش", "شماره، تاریخ، بار، خریدار، کالا، تعداد و وزن", Icons.Default.Receipt),
+            MenuEntry("قیمت و مبلغ فروش", "قیمت واحد، قیمت هر کیلو، مبلغ کل و مانده طلب", Icons.Default.Payments),
+            MenuEntry("روش‌های دریافت وجه", "نقد، کارتخوان، واریز، چک و سایر روش‌ها", Icons.Default.CreditCard),
+            MenuEntry("اعتبار و سررسید خریدار", "اطلاعات تماس، سقف اعتبار و سررسید بدهی", Icons.Default.Event)
         ),
         "صافی و تسویه" to listOf(
             MenuEntry("صافی بارهای خریداری‌شده", "محاسبه بهای خرید، فروش و سود", Icons.Default.Calculate, "صافی و تسویه"),
@@ -85,7 +104,13 @@ fun BarforooshiApp(database: AppDatabase) {
             MenuEntry("محاسبه افت", "ثبت افت و ضایعات کالا", Icons.Default.RemoveCircle, "ثبت افت"),
             MenuEntry("حق‌العمل و کسورات", "درصد توافقی و هزینه‌های بار", Icons.Default.Percent, "صافی و تسویه"),
             MenuEntry("تسویه نهایی", "ثبت پرداخت و مانده تسویه", Icons.Default.PriceCheck, "صافی و تسویه"),
-            MenuEntry("چاپ صافی", "صورت‌حساب تفصیلی", Icons.Default.Print, "صافی و تسویه")
+            MenuEntry("چاپ صافی", "صورت‌حساب تفصیلی", Icons.Default.Print, "صافی و تسویه"),
+            MenuEntry("جزئیات صافی خرید", "بهای خرید، فروش کل، هزینه، افت و سود خالص", Icons.Default.Calculate),
+            MenuEntry("جزئیات صاحب بار", "وزن ورودی و فروخته‌شده، فروش‌ها و فروش کل", Icons.Default.Person),
+            MenuEntry("جزئیات محاسبه افت", "وزن مبنا، مقدار و درصد افت، مبلغ و موجودی", Icons.Default.TrendingUp),
+            MenuEntry("جزئیات حق‌العمل", "درصد توافقی، مبنا، کارمزد و مبلغ ثابت", Icons.Default.Percent),
+            MenuEntry("هزینه‌ها و کسورات", "حمل، تخلیه، بارگیری، باسکول، انبار و سایر هزینه‌ها", Icons.Default.ReceiptLong),
+            MenuEntry("پرداخت نهایی و مانده", "پیش‌پرداخت، مبلغ قابل پرداخت و مانده تسویه", Icons.Default.PriceCheck)
         ),
         "اشخاص و حساب‌ها" to listOf(
             MenuEntry("صاحبان بار و فروشندگان", "ثبت و مشاهده اشخاص", Icons.Default.Person, "اشخاص و صاحبان بار"),
@@ -93,7 +118,10 @@ fun BarforooshiApp(database: AppDatabase) {
             MenuEntry("رانندگان", "اطلاعات رانندگان", Icons.Default.LocalShipping, "اشخاص و صاحبان بار"),
             MenuEntry("شرکا", "اطلاعات شرکا", Icons.Default.Groups, "اشخاص و صاحبان بار"),
             MenuEntry("بدهکاران و بستانکاران", "مانده حساب اشخاص", Icons.Default.AccountBalanceWallet, "گزارش‌ها"),
-            MenuEntry("گردش حساب اشخاص", "دریافت، پرداخت و مانده", Icons.Default.History, "گزارش‌ها")
+            MenuEntry("گردش حساب اشخاص", "دریافت، پرداخت و مانده", Icons.Default.History, "گزارش‌ها"),
+            MenuEntry("تعریف و مدیریت اشخاص", "کد، نام، نقش، تلفن، آدرس و اطلاعات بانکی", Icons.Default.Badge, "نقش‌های اشخاص"),
+            MenuEntry("اسناد گردش حساب", "تاریخ، شماره سند، روش، حساب، چک و شرح", Icons.Default.MenuBook),
+            MenuEntry("مانده بدهکار و بستانکار", "جمع بدهکار، بستانکار، مانده و چاپ", Icons.Default.AccountBalanceWallet)
         ),
         "مالی و حسابداری" to listOf(
             MenuEntry("صندوق و بانک‌ها", "موجودی و گردش حساب‌ها", Icons.Default.AccountBalance, "مالی و حسابداری"),
@@ -101,7 +129,17 @@ fun BarforooshiApp(database: AppDatabase) {
             MenuEntry("چک‌های دریافتی و پرداختی", "سررسید، وصول و وضعیت چک", Icons.Default.ReceiptLong, "خزانه و چک‌ها"),
             MenuEntry("هزینه‌ها", "ثبت هزینه‌های عمومی و بار", Icons.Default.Payments, "مالی و حسابداری"),
             MenuEntry("آورده و برداشت شرکا", "سرمایه و حساب جاری شرکا", Icons.Default.Groups, "مالی و حسابداری"),
-            MenuEntry("گردش حساب و دفاتر", "دفتر کل و معین", Icons.Default.MenuBook, "گزارش‌ها")
+            MenuEntry("گردش حساب و دفاتر", "دفتر کل و معین", Icons.Default.MenuBook, "گزارش‌ها"),
+            MenuEntry("مدیریت صندوق", "تعریف صندوق، دریافت، پرداخت، انتقال و موجودی روز", Icons.Default.PointOfSale, "مالی و حسابداری"),
+            MenuEntry("مدیریت بانک‌ها", "اطلاعات حساب، واریز، برداشت، انتقال و مغایرت", Icons.Default.AccountBalance, "مدیریت حساب‌های بانکی"),
+            MenuEntry("آورده شرکا", "شریک، نوع آورده، مبلغ و حساب مقصد", Icons.Default.Groups, "آورده و برداشت شرکا"),
+            MenuEntry("اسناد دریافت و پرداخت", "طرف حساب، بابت، مبلغ، روش و مرجع", Icons.Default.SwapHoriz),
+            MenuEntry("چک‌های دریافتی", "صادرکننده، صیاد، مبلغ، سررسید و وضعیت", Icons.Default.Phone),
+            MenuEntry("چک‌های پرداختی", "دریافت‌کننده، بانک، صیاد، مبلغ و وضعیت", Icons.Default.Phone),
+            MenuEntry("پیگیری چک‌ها", "وصول، پرداخت، واگذاری، برگشت و جایگزینی", Icons.Default.CheckCircle),
+            MenuEntry("ثبت هزینه‌ها", "گروه، عنوان، طرف حساب، روش پرداخت و پیوست", Icons.Default.Receipt, "ثبت هزینه"),
+            MenuEntry("سرمایه و جاری شرکا", "درصد سهم، آورده، برداشت و سهم سود و زیان", Icons.Default.AccountBalanceWallet),
+            MenuEntry("تسویه حساب اشخاص", "بدهی، طلب، ثبت تسویه و مانده جدید", Icons.Default.Group)
         ),
         "گزارشات" to listOf(
             MenuEntry("تراز روزانه و ماهانه", "خلاصه عملکرد دوره", Icons.Default.CalendarMonth, "گزارش‌ها"),
@@ -109,14 +147,24 @@ fun BarforooshiApp(database: AppDatabase) {
             MenuEntry("گزارش بارها و موجودی", "وزن، افت و مانده کالا", Icons.Default.Inventory, "گزارش‌ها"),
             MenuEntry("گزارش فروش و صافی", "فاکتورها و تسویه‌ها", Icons.Default.Assessment, "گزارش‌ها"),
             MenuEntry("گزارش چک‌ها", "سررسید و وضعیت اسناد", Icons.Default.ReceiptLong, "گزارش‌ها"),
-            MenuEntry("گزارش شرکا", "آورده، برداشت و سهم سود", Icons.Default.Groups, "گزارش‌ها")
+            MenuEntry("گزارش شرکا", "آورده، برداشت و سهم سود", Icons.Default.Groups, "گزارش‌ها"),
+            MenuEntry("تراز سالانه", "گزارش عملکرد سالانه", Icons.Default.CalendarMonth),
+            MenuEntry("تراز آزمایشی و ترازنامه", "مانده حساب‌ها و وضعیت مالی", Icons.Default.Assessment),
+            MenuEntry("گردش صندوق و بانک", "ورودی، خروجی و مانده حساب‌ها", Icons.Default.AccountBalance),
+            MenuEntry("بدهکاران و بستانکاران", "فهرست مطالبات و بدهی‌ها", Icons.Default.People),
+            MenuEntry("گزارش موجودی و افت", "موجودی کالا، افت و ضایعات", Icons.Default.Inventory),
+            MenuEntry("گزارش کرایه و هزینه‌ها", "هزینه حمل، تخلیه و سایر مخارج", Icons.Default.LocalShipping)
         ),
         "تنظیمات" to listOf(
             MenuEntry("پشتیبان‌گیری و بازیابی", "ذخیره امن و بازیابی اطلاعات", Icons.Default.Backup, "تنظیمات و پشتیبان‌گیری"),
             MenuEntry("تعریف کالا و بسته‌بندی", "مدیریت اطلاعات پایه کالا", Icons.Default.Category),
             MenuEntry("کاربران و سطح دسترسی", "مدیریت کاربران برنامه", Icons.Default.AdminPanelSettings),
             MenuEntry("تنظیمات چاپ", "سربرگ و خروجی اسناد", Icons.Default.Print),
-            MenuEntry("تاریخچه عملیات", "پیگیری تغییرات و فعالیت‌ها", Icons.Default.History)
+            MenuEntry("تاریخچه عملیات", "پیگیری تغییرات و فعالیت‌ها", Icons.Default.History, "تاریخچه عملیات"),
+            MenuEntry("تغییر تاریخ روز", "تاریخ عملیاتی، علت و ثبت کاربر و زمان", Icons.Default.Today),
+            MenuEntry("تعریف بانک و صندوق", "مدیریت حساب‌های مالی", Icons.Default.AccountBalance),
+            MenuEntry("تعریف روش پرداخت", "نقد، کارتخوان، واریز، چک و سایر روش‌ها", Icons.Default.CreditCard),
+            MenuEntry("تعریف گروه هزینه", "دسته‌بندی هزینه‌های مجموعه و بار", Icons.Default.Category)
         )
     )
 
@@ -132,56 +180,159 @@ fun BarforooshiApp(database: AppDatabase) {
                     }
                 },
                 navigationIcon = {
-                    if (selected != "داشبورد") IconButton(onClick = { goBack() }) {
-                        Icon(Icons.Default.ArrowForward, contentDescription = "بازگشت به منوی قبل")
+                    Box {
+                        IconButton(onClick = { rightMenuExpanded = true }) {
+                            Icon(Icons.Default.Menu, contentDescription = "فهرست بخش‌ها")
+                        }
+                        DropdownMenu(expanded = rightMenuExpanded, onDismissRequest = { rightMenuExpanded = false }) {
+                            sections.forEach { section ->
+                                DropdownMenuItem(
+                                    text = { Text(section.title, fontWeight = FontWeight.SemiBold) },
+                                    leadingIcon = { Icon(section.icon, null) },
+                                    onClick = { rightMenuExpanded = false; open("منو:${section.title}") }
+                                )
+                            }
+                            if (selected != "داشبورد") {
+                                HorizontalDivider()
+                                DropdownMenuItem(
+                                    text = { Text("بازگشت به منوی قبل") },
+                                    leadingIcon = { Icon(Icons.Default.ArrowForward, null) },
+                                    onClick = { rightMenuExpanded = false; goBack() }
+                                )
+                            }
+                        }
+                    }
+                },
+                actions = {
+                    Box {
+                        IconButton(onClick = { leftMenuExpanded = true }) {
+                            Icon(Icons.Default.MenuOpen, contentDescription = "دسترسی سریع به بخش‌ها")
+                        }
+                        DropdownMenu(expanded = leftMenuExpanded, onDismissRequest = { leftMenuExpanded = false }) {
+                            sections.forEach { section ->
+                                DropdownMenuItem(
+                                    text = { Text(section.title) },
+                                    leadingIcon = { Icon(section.icon, null) },
+                                    onClick = { leftMenuExpanded = false; open("منو:${section.title}") }
+                                )
+                            }
+                        }
                     }
                 }
             )
         }
     ) { padding ->
-        when {
-            selected == "اشخاص و صاحبان بار" -> PeopleScreen(database, people, Modifier.padding(padding))
-            selected == "پرونده‌های بار" -> CargoScreen(database, people, cargos, Modifier.padding(padding))
-            selected == "ورود و باسکول" -> IntakeScreen(database, cargos, Modifier.padding(padding))
-            selected == "ثبت افت" -> LossScreen(database, cargos, Modifier.padding(padding))
-            selected == "خرید" -> PurchaseScreen(database, cargos, Modifier.padding(padding))
-            selected == "فروش" -> SalesScreen(database, people, cargos, Modifier.padding(padding))
-            selected == "برگشت از فروش" -> ReturnScreen(database, Modifier.padding(padding))
-            selected == "صافی و تسویه" -> SettlementScreen(database, cargos, Modifier.padding(padding))
-            selected == "مالی و حسابداری" -> MoneyScreen(database, people, cargos, Modifier.padding(padding))
-            selected == "خزانه و چک‌ها" -> TreasuryScreen(database, people, Modifier.padding(padding))
-            selected == "گزارش‌ها" -> FinancialReportsScreen(database, people, cargos, Modifier.padding(padding))
-            selected == "تنظیمات و پشتیبان‌گیری" -> BackupSettingsScreen(database, Modifier.padding(padding))
-            selected == "داشبورد" -> {
-                Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer), shape = MaterialTheme.shapes.extraLarge) {
-                        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("خوش آمدید", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                            Text("مدیریت یکپارچه عملیات بار، فروش و امور مالی", style = MaterialTheme.typography.bodyMedium)
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                AssistChip(onClick = { open("عملیات بار") }, label = { Text("ثبت و پیگیری بار") }, leadingIcon = { Icon(Icons.Default.Add, null) })
-                                AssistChip(onClick = { open("فروش") }, label = { Text("ثبت فروش") }, leadingIcon = { Icon(Icons.Default.PointOfSale, null) })
+        AnimatedContent(
+            targetState = selected,
+            label = "barforooshi-page-transition",
+            transitionSpec = {
+                (fadeIn(tween(180)) + slideInHorizontally(tween(180)) { it / 18 }) togetherWith
+                    (fadeOut(tween(120)) + slideOutHorizontally(tween(120)) { -it / 24 })
+            }
+        ) { page ->
+          when {
+            page == "اشخاص و صاحبان بار" -> PeopleScreen(database, people, Modifier.padding(padding))
+            page == "پرونده‌های بار" -> CargoScreen(database, people, cargos, Modifier.padding(padding))
+            page == "ورود و باسکول" -> IntakeScreen(database, cargos, Modifier.padding(padding))
+            page == "ثبت افت" -> LossScreen(database, cargos, Modifier.padding(padding))
+            page == "خرید" -> PurchaseScreen(database, cargos, Modifier.padding(padding))
+            page == "فروش" -> SalesScreen(database, people, cargos, Modifier.padding(padding))
+            page == "برگشت از فروش" -> ReturnScreen(database, Modifier.padding(padding))
+            page == "صافی و تسویه" -> SettlementScreen(database, cargos, Modifier.padding(padding))
+            page == "مالی و حسابداری" -> MoneyScreen(database, people, cargos, Modifier.padding(padding))
+            page == "خزانه و چک‌ها" -> TreasuryScreen(database, people, Modifier.padding(padding))
+            page == "گزارش‌ها" -> FinancialReportsScreen(database, people, cargos, Modifier.padding(padding))
+            page == "ثبت هزینه" -> ExtendedFinanceScreen(database, people, "EXPENSE", Modifier.padding(padding))
+            page == "آورده و برداشت شرکا" -> ExtendedFinanceScreen(database, people, "PARTNER", Modifier.padding(padding))
+            page == "مدیریت حساب‌های بانکی" -> ExtendedFinanceScreen(database, people, "BANK", Modifier.padding(padding))
+            page == "نقش‌های اشخاص" -> ExtendedFinanceScreen(database, people, "ROLE", Modifier.padding(padding))
+            page == "تنظیمات و پشتیبان‌گیری" -> BackupSettingsScreen(database, Modifier.padding(padding))
+            page == "تاریخچه عملیات" -> AuditHistoryScreen(database, Modifier.padding(padding))
+            page == "تعریف کالا و بسته‌بندی" -> OperationalCatalogScreen(database, "ITEM", "تعریف کالا و بسته‌بندی", Modifier.padding(padding))
+            page == "تعریف روش پرداخت" -> OperationalCatalogScreen(database, "PAYMENT", "تعریف روش پرداخت", Modifier.padding(padding))
+            page == "تعریف گروه هزینه" -> OperationalCatalogScreen(database, "EXPENSE_GROUP", "تعریف گروه هزینه", Modifier.padding(padding))
+            page == "تنظیمات چاپ" -> OperationalCatalogScreen(database, "PRINT", "تنظیمات چاپ", Modifier.padding(padding))
+            page == "تغییر تاریخ روز" -> OperationalCatalogScreen(database, "BUSINESS_DATE", "تاریخ عملیاتی", Modifier.padding(padding))
+            page == "داشبورد" -> {
+                LazyColumn(
+                    Modifier.fillMaxSize().padding(padding),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 28.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    item {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("داشبورد مدیریت", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
+                                Text("نمای کلی بارفروشی و حساب‌ها", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface, shadowElevation = 2.dp) {
+                                IconButton(onClick = { open("گزارش‌ها") }) { Icon(Icons.Default.NotificationsNone, contentDescription = "اعلان‌ها") }
                             }
                         }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        SummaryTile("اشخاص", people.size.toString(), Icons.Default.People, Modifier.weight(1f))
-                        SummaryTile("پرونده‌های بار", cargos.size.toString(), Icons.Default.Inventory, Modifier.weight(1f))
-                    }
-                    Text("بخش‌های اصلی", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    sections.chunked(2).forEach { pair ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            pair.forEach { item ->
-                                Card(onClick = { open("منو:${item.title}") }, modifier = Modifier.weight(1f), shape = MaterialTheme.shapes.large) {
-                                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        Icon(item.icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(30.dp))
-                                        Text(item.title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                                        Text(item.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { Icon(Icons.Default.ChevronLeft, null, tint = MaterialTheme.colorScheme.primary) }
+                    item {
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color(0xFF101010)),
+                            shape = MaterialTheme.shapes.extraLarge,
+                            elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+                        ) {
+                            Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Surface(color = androidx.compose.ui.graphics.Color(0xFFA01020), shape = MaterialTheme.shapes.medium) {
+                                        Icon(Icons.Default.Store, null, Modifier.padding(10.dp), tint = androidx.compose.ui.graphics.Color.White)
+                                    }
+                                    Spacer(Modifier.width(10.dp))
+                                    Column {
+                                        Text("بارفروشی", color = androidx.compose.ui.graphics.Color.White, fontWeight = FontWeight.Bold)
+                                        Text("سامانه یکپارچه مدیریت و حسابداری", color = androidx.compose.ui.graphics.Color(0xFFBDBDBD), style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
+                                Text("عملکرد مجموعه", color = androidx.compose.ui.graphics.Color(0xFFBDBDBD), style = MaterialTheme.typography.labelMedium)
+                                Text("آماده مدیریت امروز", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Surface(color = androidx.compose.ui.graphics.Color(0xFF292929), shape = MaterialTheme.shapes.large) {
+                                        Text("${cargos.size} پرونده بار", color = androidx.compose.ui.graphics.Color.White, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp), style = MaterialTheme.typography.labelMedium)
+                                    }
+                                    Surface(color = androidx.compose.ui.graphics.Color(0xFF292929), shape = MaterialTheme.shapes.large) {
+                                        Text("${people.size} شخص", color = androidx.compose.ui.graphics.Color.White, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp), style = MaterialTheme.typography.labelMedium)
                                     }
                                 }
                             }
+                        }
+                    }
+                    item {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            LiveMetricTile("پرونده‌های بار", cargos.size.toString(), Icons.Default.Inventory2, androidx.compose.ui.graphics.Color(0xFFA01020), Modifier.weight(1f)) { open("منو:عملیات بار") }
+                            LiveMetricTile("اشخاص", people.size.toString(), Icons.Default.People, androidx.compose.ui.graphics.Color(0xFF101010), Modifier.weight(1f)) { open("منو:اشخاص و حساب‌ها") }
+                        }
+                    }
+                    item { Text("دسترسی سریع", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold) }
+                    items(sections.chunked(2).size) { index ->
+                        val pair = sections.chunked(2)[index]
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            pair.forEachIndexed { tileIndex, item ->
+                                val palette = listOf(
+                                    androidx.compose.ui.graphics.Color(0xFFA01020),
+                                    androidx.compose.ui.graphics.Color(0xFF101010),
+                                    androidx.compose.ui.graphics.Color(0xFFE88791),
+                                    androidx.compose.ui.graphics.Color(0xFFF2A72F)
+                                )
+                                LiveModuleTile(item.title, item.subtitle, item.icon, palette[(index * 2 + tileIndex) % palette.size], Modifier.weight(1f)) { open("منو:${item.title}") }
+                            }
                             if (pair.size == 1) Spacer(Modifier.weight(1f))
+                        }
+                    }
+                    item {
+                        Card(shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.Insights, null, tint = MaterialTheme.colorScheme.primary)
+                                Spacer(Modifier.width(10.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text("گزارش‌های مدیریتی", fontWeight = FontWeight.Bold)
+                                    Text("تراز، سود و زیان، موجودی و گردش حساب", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                IconButton(onClick = { open("گزارش‌ها") }) { Icon(Icons.Default.ChevronLeft, null) }
+                            }
                         }
                     }
                 }
@@ -191,17 +342,17 @@ fun BarforooshiApp(database: AppDatabase) {
                 LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     item { Text("امکانات $sectionTitle", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
                     items(entries) { entry ->
-                        Card(onClick = { open(entry.target ?: entry.title) }, shape = MaterialTheme.shapes.large) {
-                            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.secondaryContainer) {
-                                    Icon(entry.icon, null, Modifier.padding(11.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                        Card(onClick = { open(entry.target ?: resolveMenuDestination(entry.title, sectionTitle)) }, shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)) {
+                            Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.primary) {
+                                    Icon(entry.icon, null, Modifier.padding(12.dp), tint = androidx.compose.ui.graphics.Color.White)
                                 }
-                                Spacer(Modifier.width(14.dp))
+                                Spacer(Modifier.width(13.dp))
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text(entry.title, fontWeight = FontWeight.SemiBold)
+                                    Text(entry.title, fontWeight = FontWeight.Bold)
                                     Text(entry.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
-                                Icon(Icons.Default.ChevronLeft, null)
+                                Icon(Icons.Default.ChevronLeft, null, tint = MaterialTheme.colorScheme.primary)
                             }
                         }
                     }
@@ -210,11 +361,225 @@ fun BarforooshiApp(database: AppDatabase) {
             else -> {
                 Column(Modifier.fillMaxSize().padding(padding).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(Icons.Default.Construction, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
-                    Text(selected, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text(page, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Text("این بخش در نقشه راه برنامه تعریف شده است، اما فرم اجرایی و اتصال اطلاعات آن هنوز پیاده‌سازی نشده است.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OutlinedButton(onClick = { goBack() }) { Text("بازگشت به منوی قبل") }
                 }
             }
+        }
+        }
+    }
+}
+
+
+
+@Composable
+private fun OperationalCatalogScreen(
+    db: AppDatabase,
+    category: String,
+    title: String,
+    modifier: Modifier = Modifier
+) {
+    val dao = db.extendedFinanceDao()
+    val prefix = "$category:%"
+    val entries by dao.observeOperationalSettings(prefix).collectAsState(initial = emptyList())
+    val scope = rememberCoroutineScope()
+    var value by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    val help = when (category) {
+        "ITEM" -> "نام کالا یا نوع بسته‌بندی را وارد کنید."
+        "PAYMENT" -> "روش‌های مجاز دریافت و پرداخت را تعریف کنید."
+        "EXPENSE_GROUP" -> "گروه‌هایی مانند حمل، تخلیه، کارگری و سایر هزینه‌ها را ثبت کنید."
+        "PRINT" -> "عنوان یا مقدار تنظیم چاپ را ثبت کنید؛ این اطلاعات فعلاً تنظیمات متنی هستند."
+        else -> "تاریخ عملیاتی را با قالب سال/ماه/روز وارد کنید."
+    }
+
+    Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(help, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = value,
+                onValueChange = { value = it; error = "" },
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+                label = { Text(if (category == "BUSINESS_DATE") "تاریخ سال/ماه/روز" else "عنوان") }
+            )
+            Button(
+                enabled = value.isNotBlank() && !busy,
+                onClick = {
+                    val clean = value.trim()
+                    if (category == "BUSINESS_DATE" && !Regex("^\\d{4}/\\d{2}/\\d{2}$").matches(clean)) {
+                        error = "تاریخ را به شکل سال/ماه/روز وارد کنید."
+                    } else {
+                        busy = true
+                        scope.launch {
+                            try {
+                                val key = if (category == "BUSINESS_DATE") "$category:ACTIVE" else "$category:${System.currentTimeMillis()}"
+                                dao.saveOperationalSetting(OperationalSettingEntity(settingKey = key, settingValue = clean))
+                                value = ""
+                                error = ""
+                            } catch (e: Exception) {
+                                error = e.message ?: "ذخیره اطلاعات انجام نشد."
+                            } finally { busy = false }
+                        }
+                    }
+                }
+            ) { Text("ثبت") }
+        }
+        if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        if (entries.isEmpty()) {
+            Card(Modifier.fillMaxWidth()) { Text("هنوز موردی ثبت نشده است.", Modifier.padding(14.dp)) }
+        } else {
+            Text("موارد ثبت‌شده: ${entries.size}", style = MaterialTheme.typography.labelLarge)
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(entries, key = { it.settingKey }) { item ->
+                    Card(Modifier.fillMaxWidth()) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(item.settingValue, Modifier.weight(1f), fontWeight = FontWeight.Medium)
+                            IconButton(onClick = {
+                                scope.launch {
+                                    try { dao.deleteOperationalSetting(item.settingKey) }
+                                    catch (e: Exception) { error = e.message ?: "حذف انجام نشد." }
+                                }
+                            }) {
+                                Icon(Icons.Default.Delete, contentDescription = "حذف", tint = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AuditHistoryScreen(db: AppDatabase, modifier: Modifier = Modifier) {
+    val logs by db.operationsDao().observeAuditLogs().collectAsState(initial = emptyList())
+    val persianDate = remember { java.text.SimpleDateFormat("yyyy/MM/dd  HH:mm", java.util.Locale("fa", "IR")) }
+    Column(modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("تاریخچه عملیات", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text("آخرین ۵۰۰ رویداد ثبت‌شده در برنامه", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (logs.isEmpty()) {
+            Card(Modifier.fillMaxWidth()) { Text("هنوز رویدادی برای نمایش ثبت نشده است.", Modifier.padding(16.dp)) }
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(logs, key = { it.id }) { log ->
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text(auditEntityTitle(log.entityType), fontWeight = FontWeight.Bold)
+                                Text(auditActionTitle(log.action), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                            }
+                            Text(log.detail, style = MaterialTheme.typography.bodyMedium)
+                            Text(persianDate.format(java.util.Date(log.createdAt)), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun accountTypeTitle(type: String): String = when (type) {
+    "ASSET" -> "دارایی"
+    "LIABILITY" -> "بدهی"
+    "EQUITY" -> "حقوق مالکانه"
+    "REVENUE" -> "درآمد"
+    "EXPENSE" -> "هزینه"
+    else -> "نامشخص"
+}
+
+private fun auditEntityTitle(type: String): String = when (type) {
+    "CARGO" -> "پرونده بار"
+    "PURCHASE", "ITEM_PURCHASE" -> "خرید"
+    "SALE" -> "فروش"
+    "SALE_RETURN" -> "برگشت از فروش"
+    "MONEY" -> "دریافت و پرداخت"
+    "CHECK" -> "چک"
+    "TREASURY" -> "خزانه"
+    "EXPENSE" -> "هزینه"
+    "SHAREHOLDER" -> "شرکا"
+    "FREIGHT" -> "کرایه حمل"
+    "OWNER_ADVANCE", "OWNER_SETTLEMENT" -> "تسویه صاحب بار"
+    else -> "سایر عملیات"
+}
+
+private fun auditActionTitle(action: String): String = when (action) {
+    "CREATE" -> "ایجاد"
+    "INTAKE" -> "ورود بار"
+    "LOSS" -> "ثبت افت"
+    "CLOSE" -> "تسویه نهایی"
+    "REGISTER" -> "ثبت"
+    "CLEAR" -> "وصول / پرداخت"
+    "BOUNCE" -> "برگشت چک"
+    "TRANSFER" -> "انتقال"
+    "OWNER_PAYMENT" -> "پرداخت به صاحب بار"
+    "BUYER_RECEIPT" -> "دریافت از خریدار"
+    else -> "سایر"
+}
+
+
+private fun resolveMenuDestination(title: String, section: String): String = when (section) {
+    "عملیات بار" -> when {
+        title.contains("باسکول") || title.contains("وزن ورودی") -> "ورود و باسکول"
+        title.contains("خرید") -> "خرید"
+        title.contains("موجودی") -> "گزارش‌ها"
+        else -> "پرونده‌های بار"
+    }
+    "فروش" -> when {
+        title.contains("برگشت") -> "برگشت از فروش"
+        title.contains("دریافت") || title.contains("روش") -> "مالی و حسابداری"
+        title.contains("خریدار") || title.contains("اعتبار") -> "اشخاص و صاحبان بار"
+        else -> "فروش"
+    }
+    "صافی و تسویه" -> "صافی و تسویه"
+    "اشخاص و حساب‌ها" -> if (title.contains("گردش") || title.contains("مانده") || title.contains("بدهکار") || title.contains("بستانکار")) "گزارش‌ها" else "اشخاص و صاحبان بار"
+    "مالی و حسابداری" -> when {
+        title.contains("چک") -> "خزانه و چک‌ها"
+        title.contains("هزینه") -> "ثبت هزینه"
+        title.contains("شریک") || title.contains("آورده") || title.contains("برداشت") -> "آورده و برداشت شرکا"
+        title.contains("بانک") -> "مدیریت حساب‌های بانکی"
+        title.contains("دفتر") || title.contains("گردش") || title.contains("تسویه حساب") -> "گزارش‌ها"
+        else -> "مالی و حسابداری"
+    }
+    "گزارشات" -> "گزارش‌ها"
+    "تنظیمات" -> when {
+        title.contains("پشتیبان") || title.contains("بازیابی") -> "تنظیمات و پشتیبان‌گیری"
+        title.contains("کالا") || title.contains("بسته‌بندی") -> "تعریف کالا و بسته‌بندی"
+        title.contains("روش پرداخت") -> "تعریف روش پرداخت"
+        title.contains("گروه هزینه") -> "تعریف گروه هزینه"
+        title.contains("چاپ") -> "تنظیمات چاپ"
+        title.contains("تاریخ") -> "تغییر تاریخ روز"
+        else -> "تنظیمات و پشتیبان‌گیری"
+    }
+    else -> title
+}
+
+@Composable
+private fun LiveMetricTile(title: String, value: String, icon: androidx.compose.ui.graphics.vector.ImageVector, accent: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Card(onClick = onClick, modifier = modifier.animateContentSize(), shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)) {
+        Column(Modifier.fillMaxWidth().padding(15.dp).animateContentSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Surface(color = accent, shape = MaterialTheme.shapes.medium) { Icon(icon, null, Modifier.padding(9.dp), tint = androidx.compose.ui.graphics.Color.White) }
+            Text(value, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
+            Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Surface(Modifier.fillMaxWidth().height(4.dp), color = accent, shape = MaterialTheme.shapes.small) {}
+        }
+    }
+}
+
+@Composable
+private fun LiveModuleTile(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, accent: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Card(onClick = onClick, modifier = modifier.heightIn(min = 142.dp).animateContentSize(), shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)) {
+        Column(Modifier.fillMaxWidth().padding(14.dp).animateContentSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Surface(color = accent, shape = MaterialTheme.shapes.medium) { Icon(icon, null, Modifier.padding(10.dp), tint = androidx.compose.ui.graphics.Color.White) }
+            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
+            Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { Icon(Icons.Default.ArrowBack, null, tint = accent) }
         }
     }
 }
@@ -238,6 +603,8 @@ private fun SummaryTile(title: String, value: String, icon: androidx.compose.ui.
 private fun BackupSettingsScreen(db: AppDatabase, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var rightMenuExpanded by remember { mutableStateOf(false) }
+    var leftMenuExpanded by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("نسخه پشتیبان به‌صورت رمزگذاری‌شده با AES-GCM ذخیره می‌شود.") }
     val createBackup = rememberLauncherForActivityResult(
@@ -289,7 +656,7 @@ private fun BackupSettingsScreen(db: AppDatabase, modifier: Modifier = Modifier)
         }
         HorizontalDivider()
         Text("نکته مهم", fontWeight = FontWeight.Bold)
-        Text("کلید رمزگذاری در Android Keystore باقی می‌ماند و داخل فایل پشتیبان قرار نمی‌گیرد. بنابراین حذف برنامه یا تعویض گوشی ممکن است بازیابی این فایل را ناممکن کند. پیش از پاک‌کردن برنامه، فایل و کلید دستگاه را حفظ کنید.")
+        Text("کلید رمزگذاری در مخزن امن کلیدهای دستگاه باقی می‌ماند و داخل فایل پشتیبان قرار نمی‌گیرد. بنابراین حذف برنامه یا تعویض گوشی ممکن است بازیابی این فایل را ناممکن کند. پیش از پاک‌کردن برنامه، فایل و کلید دستگاه را حفظ کنید.")
         Text("هشدار: بازیابی، اطلاعات فعلی را با اطلاعات فایل پشتیبان جایگزین می‌کند. فقط فایل همین دستگاه و همین نسخه برنامه قابل بازیابی است. پیش از بازیابی، از اطلاعات فعلی نیز پشتیبان بگیرید.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
     }
 }
@@ -300,7 +667,9 @@ private fun PeopleScreen(db: AppDatabase, people: List<PersonEntity>, modifier: 
     var mobile by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
-    Column(modifier.fillMaxSize().padding(16.dp)) {
+    var rightMenuExpanded by remember { mutableStateOf(false) }
+    var leftMenuExpanded by remember { mutableStateOf(false) }
+    Column(modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Text("تعریف شخص", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         OutlinedTextField(name, { name = it }, label = { Text("نام و نام خانوادگی / عنوان") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
         OutlinedTextField(mobile, { mobile = it }, label = { Text("شماره تماس (اختیاری)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
@@ -335,9 +704,11 @@ private fun CargoScreen(db: AppDatabase, people: List<PersonEntity>, cargos: Lis
     var manual by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
-    Column(modifier.fillMaxSize().padding(16.dp)) {
+    var rightMenuExpanded by remember { mutableStateOf(false) }
+    var leftMenuExpanded by remember { mutableStateOf(false) }
+    Column(modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Text("ایجاد پرونده بار", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        OutlinedTextField(number, { number = it }, label = { Text("شماره پرونده یکتا") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+        OutlinedTextField(number, { number = it }, label = { Text("شماره پرونده یکتا") }, modifier = Modifier.fillMaxWidth().height(56.dp), singleLine = true)
         Text("ردیف‌های کالا در این پرونده", style = MaterialTheme.typography.labelLarge)
         itemNames.forEachIndexed { index, item ->
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -356,7 +727,7 @@ private fun CargoScreen(db: AppDatabase, people: List<PersonEntity>, cargos: Lis
         ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
             OutlinedTextField(
                 value = people.firstOrNull { it.id == ownerId }?.name ?: "انتخاب صاحب بار",
-                onValueChange = {}, readOnly = true, modifier = Modifier.menuAnchor().fillMaxWidth(),
+                onValueChange = {}, readOnly = true, modifier = Modifier.menuAnchor().fillMaxWidth().height(56.dp),
                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) }
             )
             ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
@@ -377,9 +748,9 @@ private fun CargoScreen(db: AppDatabase, people: List<PersonEntity>, cargos: Lis
                 RadioButton(selected = commissionMethod == "MANUAL", onClick = { commissionMethod = "MANUAL" }); Text("مبلغ ثابت")
             }
             if (commissionMethod == "PERCENT") {
-                OutlinedTextField(rate, { rate = it }, label = { Text("درصد حق‌العمل (مثلاً ۵)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(rate, { rate = it }, label = { Text("درصد حق‌العمل (مثلاً ۵)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth().height(56.dp))
             } else {
-                OutlinedTextField(manual, { manual = it }, label = { Text("مبلغ ثابت حق‌العمل (ریال)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(manual, { manual = it }, label = { Text("مبلغ ثابت حق‌العمل (ریال)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth().height(56.dp))
             }
         }
         Button(onClick = {
@@ -401,7 +772,7 @@ private fun CargoScreen(db: AppDatabase, people: List<PersonEntity>, cargos: Lis
                 ), validItems)
                 number = ""; itemNames.clear(); itemNames.add(""); manual = ""; error = ""
             }
-        }, modifier = Modifier.fillMaxWidth()) { Text("ثبت پرونده") }
+        }, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("ثبت پرونده") }
         if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
         HorizontalDivider(Modifier.padding(vertical = 12.dp))
         Text("پرونده‌ها: ${cargos.size}", fontWeight = FontWeight.Bold)
@@ -430,7 +801,9 @@ private fun IntakeScreen(db: AppDatabase, cargos: List<CargoFileEntity>, modifie
     var stage by remember { mutableStateOf("DESTINATION") }
     var message by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
-    Column(modifier.fillMaxSize().padding(16.dp)) {
+    var rightMenuExpanded by remember { mutableStateOf(false) }
+    var leftMenuExpanded by remember { mutableStateOf(false) }
+    Column(modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Text("ثبت باسکول و ورود بار", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         CargoDropdown(cargos, cargoId) { cargoId = it; itemId = null }
         CargoItemDropdown(cargoItems, itemId) { itemId = it }
@@ -438,9 +811,9 @@ private fun IntakeScreen(db: AppDatabase, cargos: List<CargoFileEntity>, modifie
             RadioButton(stage == "ORIGIN", { stage = "ORIGIN" }); Text("مبدأ")
             RadioButton(stage == "DESTINATION", { stage = "DESTINATION" }); Text("مقصد")
         }
-        OutlinedTextField(ticket, { ticket = it }, label = { Text("شماره قبض باسکول") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(gross, { gross = it }, label = { Text("وزن ناخالص (کیلوگرم)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(tare, { tare = it }, label = { Text("وزن خالی (کیلوگرم)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(ticket, { ticket = it }, label = { Text("شماره قبض باسکول") }, modifier = Modifier.fillMaxWidth().height(56.dp))
+        OutlinedTextField(gross, { gross = it }, label = { Text("وزن ناخالص (کیلوگرم)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth().height(56.dp))
+        OutlinedTextField(tare, { tare = it }, label = { Text("وزن خالی (کیلوگرم)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth().height(56.dp))
         val net = (gross.toDoubleOrNull() ?: 0.0) - (tare.toDoubleOrNull() ?: 0.0)
         Text("وزن خالص محاسبه‌شده: ${"%.3f".format(net.coerceAtLeast(0.0))} کیلوگرم")
         Button(onClick = {
@@ -462,7 +835,7 @@ private fun IntakeScreen(db: AppDatabase, cargos: List<CargoFileEntity>, modifie
                 }.onSuccess { message = "ورود بار ثبت شد."; gross = ""; tare = ""; ticket = "" }
                  .onFailure { message = it.message ?: "خطا در ثبت اطلاعات" }
             }
-        }, modifier = Modifier.fillMaxWidth()) { Text("ثبت ورود بار") }
+        }, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("ثبت ورود بار") }
         if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.primary)
     }
 }
@@ -477,12 +850,14 @@ private fun LossScreen(db: AppDatabase, cargos: List<CargoFileEntity>, modifier:
     var note by remember { mutableStateOf("افت ثبت‌شده") }
     var message by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
-    Column(modifier.fillMaxSize().padding(16.dp)) {
+    var rightMenuExpanded by remember { mutableStateOf(false) }
+    var leftMenuExpanded by remember { mutableStateOf(false) }
+    Column(modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Text("ثبت افت بار", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         CargoDropdown(cargos, cargoId) { cargoId = it; itemId = null }
         CargoItemDropdown(cargoItems, itemId) { itemId = it }
-        OutlinedTextField(loss, { loss = it }, label = { Text("مقدار افت (کیلوگرم)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(note, { note = it }, label = { Text("توضیحات") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(loss, { loss = it }, label = { Text("مقدار افت (کیلوگرم)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth().height(56.dp))
+        OutlinedTextField(note, { note = it }, label = { Text("توضیحات") }, modifier = Modifier.fillMaxWidth().height(56.dp))
         Button(onClick = {
             val id = cargoId
             val kg = loss.toDoubleOrNull()
@@ -494,7 +869,7 @@ private fun LossScreen(db: AppDatabase, cargos: List<CargoFileEntity>, modifier:
                     .onSuccess { message = "افت از موجودی قابل فروش کسر شد."; loss = "" }
                     .onFailure { message = it.message ?: "خطا در ثبت افت" }
             }
-        }, modifier = Modifier.fillMaxWidth()) { Text("ثبت افت و کسر از موجودی") }
+        }, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("ثبت افت و کسر از موجودی") }
         if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.primary)
     }
 }
@@ -557,13 +932,15 @@ private fun PurchaseScreen(db: AppDatabase, cargos: List<CargoFileEntity>, modif
     var unloading by remember { mutableStateOf("0") }
     var message by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
-    Column(modifier.fillMaxSize().padding(16.dp)) {
+    var rightMenuExpanded by remember { mutableStateOf(false) }
+    var leftMenuExpanded by remember { mutableStateOf(false) }
+    Column(modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Text("ثبت خرید هر ردیف کالا", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         CargoDropdown(cargos.filter { it.arrangement == "PURCHASED" }, cargoId) { cargoId = it; itemId = null }
         CargoItemDropdown(cargoItems, itemId) { itemId = it }
-        OutlinedTextField(weight, { weight = it }, label = { Text("وزن خرید (کیلوگرم)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(price, { price = it }, label = { Text("فی خرید هر کیلوگرم (ریال)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(unloading, { unloading = it }, label = { Text("هزینه تخلیه همین کالا (ریال)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(weight, { weight = it }, label = { Text("وزن خرید (کیلوگرم)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth().height(56.dp))
+        OutlinedTextField(price, { price = it }, label = { Text("فی خرید هر کیلوگرم (ریال)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth().height(56.dp))
+        OutlinedTextField(unloading, { unloading = it }, label = { Text("هزینه تخلیه همین کالا (ریال)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth().height(56.dp))
         val w = weight.toDoubleOrNull() ?: 0.0
         val p = price.toLongOrNull() ?: 0L
         val u = unloading.toLongOrNull() ?: 0L
@@ -583,7 +960,7 @@ private fun PurchaseScreen(db: AppDatabase, cargos: List<CargoFileEntity>, modif
                 }.onSuccess { message = "خرید این کالا ثبت شد."; weight = ""; price = ""; unloading = "0" }
                  .onFailure { message = it.message ?: "خطا در ثبت خرید" }
             }
-        }, modifier = Modifier.fillMaxWidth()) { Text("ثبت خرید کالا") }
+        }, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("ثبت خرید کالا") }
         if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.primary)
         Text("برای هر ردیف کالا یک خرید جداگانه ثبت کنید. ورود موجودی همچنان از فرم باسکول انجام می‌شود.", style = MaterialTheme.typography.bodySmall)
     }
@@ -601,14 +978,16 @@ private fun SalesScreen(db: AppDatabase, people: List<PersonEntity>, cargos: Lis
     var saleNumber by remember { mutableStateOf("F-${System.currentTimeMillis()}") }
     var message by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
-    Column(modifier.fillMaxSize().padding(16.dp)) {
+    var rightMenuExpanded by remember { mutableStateOf(false) }
+    var leftMenuExpanded by remember { mutableStateOf(false) }
+    Column(modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Text("ثبت فاکتور فروش", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         CargoDropdown(cargos, cargoId) { cargoId = it; itemId = null }
         CargoItemDropdown(cargoItems, itemId) { itemId = it }
         PersonDropdown(people, buyerId) { buyerId = it }
-        OutlinedTextField(saleNumber, { saleNumber = it }, label = { Text("شماره فاکتور") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(weight, { weight = it }, label = { Text("وزن فروش (کیلوگرم)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(price, { price = it }, label = { Text("قیمت فروش هر کیلو (ریال)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(saleNumber, { saleNumber = it }, label = { Text("شماره فاکتور") }, modifier = Modifier.fillMaxWidth().height(56.dp))
+        OutlinedTextField(weight, { weight = it }, label = { Text("وزن فروش (کیلوگرم)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth().height(56.dp))
+        OutlinedTextField(price, { price = it }, label = { Text("قیمت فروش هر کیلو (ریال)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth().height(56.dp))
         val kg = weight.toDoubleOrNull() ?: 0.0
         val unit = price.toLongOrNull() ?: 0L
         val total = (kg * unit).toLong()
@@ -637,7 +1016,7 @@ private fun SalesScreen(db: AppDatabase, people: List<PersonEntity>, cargos: Lis
                     weight = ""; price = ""; saleNumber = "F-${System.currentTimeMillis()}"
                 }.onFailure { message = it.message ?: "خطا در ثبت فروش" }
             }
-        }, modifier = Modifier.fillMaxWidth()) { Text("ثبت فاکتور و کسر از موجودی") }
+        }, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("ثبت فاکتور و کسر از موجودی") }
         if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.primary)
     }
 }
@@ -653,12 +1032,14 @@ private fun ReturnScreen(db: AppDatabase, modifier: Modifier = Modifier) {
     var message by remember { mutableStateOf("") }
     var expanded by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    Column(modifier.fillMaxSize().padding(16.dp)) {
+    var rightMenuExpanded by remember { mutableStateOf(false) }
+    var leftMenuExpanded by remember { mutableStateOf(false) }
+    Column(modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Text("ثبت برگشت از فروش", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
             OutlinedTextField(
                 value = sales.firstOrNull { it.id == saleId }?.saleNumber ?: "انتخاب فاکتور",
-                onValueChange = {}, readOnly = true, modifier = Modifier.menuAnchor().fillMaxWidth()
+                onValueChange = {}, readOnly = true, modifier = Modifier.menuAnchor().fillMaxWidth().height(56.dp)
             )
             ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                 sales.forEach { sale ->
@@ -667,9 +1048,9 @@ private fun ReturnScreen(db: AppDatabase, modifier: Modifier = Modifier) {
                 }
             }
         }
-        OutlinedTextField(weight, { weight = it }, label = { Text("وزن برگشتی (کیلوگرم)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(amount, { amount = it }, label = { Text("مبلغ برگشتی (ریال)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(note, { note = it }, label = { Text("توضیحات") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(weight, { weight = it }, label = { Text("وزن برگشتی (کیلوگرم)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth().height(56.dp))
+        OutlinedTextField(amount, { amount = it }, label = { Text("مبلغ برگشتی (ریال)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth().height(56.dp))
+        OutlinedTextField(note, { note = it }, label = { Text("توضیحات") }, modifier = Modifier.fillMaxWidth().height(56.dp))
         Button(onClick = {
             val id = saleId
             val kg = weight.toDoubleOrNull()
@@ -684,7 +1065,7 @@ private fun ReturnScreen(db: AppDatabase, modifier: Modifier = Modifier) {
                 }.onSuccess { message = "برگشت ثبت شد؛ موجودی اصلاح شد و مبنای حق‌العمل تغییر نکرد." ; weight = ""; amount = "" }
                  .onFailure { message = it.message ?: "خطا در ثبت برگشت" }
             }
-        }, modifier = Modifier.fillMaxWidth()) { Text("ثبت برگشت") }
+        }, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("ثبت برگشت") }
         if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.primary)
     }
 }
@@ -722,9 +1103,11 @@ private fun MoneyScreen(db: AppDatabase, people: List<PersonEntity>, cargos: Lis
     var cargoExpanded by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
+    var rightMenuExpanded by remember { mutableStateOf(false) }
+    var leftMenuExpanded by remember { mutableStateOf(false) }
     val commissionCargos = cargos.filter { it.arrangement == "COMMISSION" }
     val selectedCargo = commissionCargos.firstOrNull { it.id == cargoId }
-    Column(modifier.fillMaxSize().padding(16.dp)) {
+    Column(modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Text("دریافت و پرداخت", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Text("ثبت دریافت از خریدار و پرداخت واقعی به صاحب بار؛ هر عملیات همراه سند حسابداری ثبت می‌شود.", style = MaterialTheme.typography.bodySmall)
         Spacer(Modifier.height(12.dp))
@@ -736,7 +1119,7 @@ private fun MoneyScreen(db: AppDatabase, people: List<PersonEntity>, cargos: Lis
             }
         }
         Spacer(Modifier.height(16.dp))
-        Card { Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Card { Column(Modifier.fillMaxWidth().padding(14.dp).animateContentSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("پرداخت به صاحب بار", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Text("ابتدا باید صافی نهایی پرونده ثبت شده باشد.", style = MaterialTheme.typography.bodySmall)
             ExposedDropdownMenuBox(expanded = cargoExpanded, onExpandedChange = { cargoExpanded = it }) {
@@ -756,7 +1139,7 @@ private fun MoneyScreen(db: AppDatabase, people: List<PersonEntity>, cargos: Lis
             }, modifier = Modifier.fillMaxWidth()) { Text("ثبت پرداخت صاحب بار") }
         } }
         Spacer(Modifier.height(14.dp))
-        Card { Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Card { Column(Modifier.fillMaxWidth().padding(14.dp).animateContentSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("دریافت از خریدار", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             PersonDropdown(people, buyerId) { buyerId = it }
             OutlinedTextField(amountReceipt, { amountReceipt = it }, label = { Text("مبلغ دریافتی (ریال)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
@@ -787,14 +1170,16 @@ private fun SettlementScreen(db: AppDatabase, cargos: List<CargoFileEntity>, mod
     var message by remember { mutableStateOf("") }
     var expanded by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    var rightMenuExpanded by remember { mutableStateOf(false) }
+    var leftMenuExpanded by remember { mutableStateOf(false) }
     val selectedCargo = commissionCargos.firstOrNull { it.id == cargoId }
-    Column(modifier.fillMaxSize().padding(16.dp)) {
+    Column(modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Text("صافی و تسویه صاحب بار", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Text("فقط پرونده‌های حق‌العمل‌کاری در این بخش نمایش داده می‌شوند.", style = MaterialTheme.typography.bodySmall)
         ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
             OutlinedTextField(
                 value = selectedCargo?.let { "${it.fileNumber} ـ ${it.cargoTitle}" } ?: "انتخاب پرونده حق‌العمل‌کاری",
-                onValueChange = {}, readOnly = true, modifier = Modifier.menuAnchor().fillMaxWidth(),
+                onValueChange = {}, readOnly = true, modifier = Modifier.menuAnchor().fillMaxWidth().height(56.dp),
                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) }
             )
             ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
@@ -806,9 +1191,9 @@ private fun SettlementScreen(db: AppDatabase, cargos: List<CargoFileEntity>, mod
         if (selectedCargo != null) {
             Text("روش حق‌العمل: ${if (selectedCargo.commissionMethod == "MANUAL") "مبلغ ثابت" else "درصدی"}؛ ${if (selectedCargo.commissionMethod == "MANUAL") selectedCargo.commissionManualRial.toString() + " ریال" else (selectedCargo.commissionRateBasisPoints / 100.0).toString() + "%"}")
             if (selectedCargo.commissionMethod == "MANUAL") {
-                OutlinedTextField(manualCommission, { manualCommission = it }, label = { Text("مبلغ حق‌العمل (ریال؛ خالی = مبلغ تعریف‌شده پرونده)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(manualCommission, { manualCommission = it }, label = { Text("مبلغ حق‌العمل (ریال؛ خالی = مبلغ تعریف‌شده پرونده)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth().height(56.dp))
             }
-            OutlinedTextField(freight, { freight = it }, label = { Text("کرایه مقصد پرداخت‌شده توسط مجموعه (ریال)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(freight, { freight = it }, label = { Text("کرایه مقصد پرداخت‌شده توسط مجموعه (ریال)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth().height(56.dp))
             Button(onClick = {
                 val id = cargoId
                 val amount = freight.toLongOrNull()
@@ -818,8 +1203,8 @@ private fun SettlementScreen(db: AppDatabase, cargos: List<CargoFileEntity>, mod
                         .onSuccess { message = "کرایه مقصد در پرونده ثبت شد و در صافی کسر می‌شود."; freight = "" }
                         .onFailure { message = it.message ?: "خطا در ثبت کرایه" }
                 }
-            }, modifier = Modifier.fillMaxWidth()) { Text("ثبت کرایه مقصد برای کسر از صافی") }
-            OutlinedTextField(advance, { advance = it }, label = { Text("مبلغ پیش‌پرداخت صاحب بار (ریال)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+            }, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("ثبت کرایه مقصد برای کسر از صافی") }
+            OutlinedTextField(advance, { advance = it }, label = { Text("مبلغ پیش‌پرداخت صاحب بار (ریال)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth().height(56.dp))
             Button(onClick = {
                 val id = cargoId
                 val amount = advance.toLongOrNull()
@@ -829,9 +1214,9 @@ private fun SettlementScreen(db: AppDatabase, cargos: List<CargoFileEntity>, mod
                         .onSuccess { message = "پیش‌پرداخت ثبت شد و از مانده صاحب بار کسر می‌شود."; advance = "" }
                         .onFailure { message = it.message ?: "خطا در ثبت پیش‌پرداخت" }
                 }
-            }, modifier = Modifier.fillMaxWidth()) { Text("ثبت پیش‌پرداخت") }
-            OutlinedTextField(deductions, { deductions = it }, label = { Text("سایر کسورات توافقی (ریال)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(deductionNote, { deductionNote = it }, label = { Text("شرح کسورات") }, modifier = Modifier.fillMaxWidth())
+            }, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("ثبت پیش‌پرداخت") }
+            OutlinedTextField(deductions, { deductions = it }, label = { Text("سایر کسورات توافقی (ریال)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth().height(56.dp))
+            OutlinedTextField(deductionNote, { deductionNote = it }, label = { Text("شرح کسورات") }, modifier = Modifier.fillMaxWidth().height(56.dp))
             Button(onClick = {
                 val id = cargoId
                 val deduction = deductions.toLongOrNull()
@@ -842,7 +1227,7 @@ private fun SettlementScreen(db: AppDatabase, cargos: List<CargoFileEntity>, mod
                         .onSuccess { message = "صافی نهایی ثبت شد. مبلغ قابل پرداخت در سند حسابداری ثبت گردید."; deductions = "0"; deductionNote = "" }
                         .onFailure { message = it.message ?: "خطا در ثبت صافی" }
                 }
-            }, modifier = Modifier.fillMaxWidth()) { Text("محاسبه و ثبت صافی نهایی") }
+            }, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("محاسبه و ثبت صافی نهایی") }
         }
         if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp))
         Text("قاعده قطعی نسخه ۱.۲: برگشت از فروش از مبلغ فروش خالص صاحب بار کسر می‌شود، اما مبنای حق‌العمل همان فروش اولیه باقی می‌ماند و با برگشت کاهش پیدا نمی‌کند.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 12.dp))
@@ -854,6 +1239,8 @@ private fun SettlementScreen(db: AppDatabase, cargos: List<CargoFileEntity>, mod
 @Composable
 private fun TreasuryScreen(db: AppDatabase, people: List<PersonEntity>, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
+    var rightMenuExpanded by remember { mutableStateOf(false) }
+    var leftMenuExpanded by remember { mutableStateOf(false) }
     val checks by db.operationsDao().observeChecks().collectAsState(initial = emptyList())
     val balances by db.operationsDao().observeAccountBalances().collectAsState(initial = emptyList())
     var side by remember { mutableStateOf("RECEIVED") }
@@ -870,7 +1257,7 @@ private fun TreasuryScreen(db: AppDatabase, people: List<PersonEntity>, modifier
     var transferNote by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
     var personExpanded by remember { mutableStateOf(false) }
-    Column(modifier.fillMaxSize().padding(16.dp)) {
+    Column(modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Text("خزانه، چک‌ها و مانده حساب‌ها", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Text("چک ثبت‌شده تا زمان وصول یا پرداخت قطعی، موجودی نقد و بانک محسوب نمی‌شود.", style = MaterialTheme.typography.bodySmall)
         HorizontalDivider(Modifier.padding(vertical = 12.dp))
@@ -906,7 +1293,7 @@ private fun TreasuryScreen(db: AppDatabase, people: List<PersonEntity>, modifier
             Card(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                 Column(Modifier.fillMaxWidth().padding(12.dp)) {
                     Text("${if (check.side == "RECEIVED") "دریافتی" else "صادره"} · ${check.checkNumber} · ${check.amountRial} ریال", fontWeight = FontWeight.SemiBold)
-                    Text("${check.bankName} · سررسید ${check.dueDateJalali} · ${when(check.status) { "REGISTERED" -> "در انتظار تعیین تکلیف"; "CLEARED" -> "وصول/پرداخت‌شده"; "BOUNCED" -> "برگشتی"; else -> check.status }}", style = MaterialTheme.typography.bodySmall)
+                    Text("${check.bankName} · سررسید ${check.dueDateJalali} · ${when(check.status) { "REGISTERED" -> "در انتظار تعیین تکلیف"; "CLEARED" -> "وصول/پرداخت‌شده"; "BOUNCED" -> "برگشتی"; else -> "نامشخص" }}", style = MaterialTheme.typography.bodySmall)
                     if (check.status == "REGISTERED") Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = { scope.launch { runCatching { db.operationsDao().clearCheck(check.id, "CHK-${System.currentTimeMillis()}") }.onSuccess { message = "وصول/پرداخت چک ثبت شد." }.onFailure { message = it.message ?: "خطا" } } }) { Text(if (check.side == "RECEIVED") "ثبت وصول" else "ثبت پرداخت") }
                         OutlinedButton(onClick = { scope.launch { runCatching { db.operationsDao().markCheckBounced(check.id) }.onSuccess { message = "چک برگشتی ثبت شد؛ اثری بر موجودی نقد ندارد." }.onFailure { message = it.message ?: "خطا" } } }) { Text("برگشتی") }
@@ -978,7 +1365,7 @@ private fun FinancialReportsScreen(db: AppDatabase, people: List<PersonEntity>, 
             val net = row.debitRial - row.creditRial
             ListItem(
                 headlineContent = { Text("${row.accountCode} ـ ${row.accountTitle}") },
-                supportingContent = { Text("${row.accountType} · بدهکار: ${row.debitRial} · بستانکار: ${row.creditRial}") },
+                supportingContent = { Text("${accountTypeTitle(row.accountType)} · بدهکار: ${row.debitRial} · بستانکار: ${row.creditRial}") },
                 trailingContent = { Text(if (net >= 0) "${net} بدهکار" else "${-net} بستانکار", style = MaterialTheme.typography.labelMedium) }
             )
             HorizontalDivider()
@@ -1052,5 +1439,129 @@ private fun FinancialReportsScreen(db: AppDatabase, people: List<PersonEntity>, 
             if (personLedger.isEmpty()) Text("گردش تفصیلی ثبت‌شده‌ای برای این شخص وجود ندارد.")
         } else Text("برای مشاهده گردش تفصیلی، شخص را انتخاب کنید.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text("توجه: اسناد قدیمی که در نسخه‌های قبل تفصیل شخص نداشتند، فقط در دفتر کل دیده می‌شوند؛ گزارش تفصیلی آن‌ها ممکن است کامل نباشد.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+    }
+}
+
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ExtendedFinanceScreen(db: AppDatabase, people: List<PersonEntity>, mode: String, modifier: Modifier = Modifier) {
+    val dao = db.extendedFinanceDao()
+    val scope = rememberCoroutineScope()
+    var rightMenuExpanded by remember { mutableStateOf(false) }
+    var leftMenuExpanded by remember { mutableStateOf(false) }
+    var title by remember { mutableStateOf("") }
+    var amount by remember { mutableStateOf("") }
+    var group by remember { mutableStateOf("عمومی") }
+    var account by remember { mutableStateOf("1001") }
+    var personId by remember { mutableStateOf(people.firstOrNull()?.id ?: 0L) }
+    var role by remember { mutableStateOf("BUYER") }
+    var bankName by remember { mutableStateOf("") }
+    var accountNumber by remember { mutableStateOf("") }
+    var iban by remember { mutableStateOf("") }
+    var capitalShare by remember { mutableStateOf("0") }
+    var profitShare by remember { mutableStateOf("0") }
+    var status by remember { mutableStateOf("") }
+    val expenses by dao.observeExpenses().collectAsState(initial = emptyList())
+    val banks by dao.observeBankAccounts().collectAsState(initial = emptyList())
+    val context = LocalContext.current
+
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(when(mode) { "EXPENSE" -> "ثبت هزینه و سند حسابداری"; "PARTNER" -> "آورده و برداشت شرکا"; "BANK" -> "تعریف حساب بانکی"; else -> "نقش و اطلاعات تکمیلی اشخاص" }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        when (mode) {
+            "EXPENSE" -> {
+                OutlinedTextField(title, { title = it }, label = { Text("عنوان هزینه") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(group, { group = it }, label = { Text("گروه هزینه") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(amount, { amount = it.filter(Char::isDigit) }, label = { Text("مبلغ به ریال") }, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = account == "1001", onClick = { account = "1001" }, label = { Text("صندوق") })
+                    FilterChip(selected = account == "1002", onClick = { account = "1002" }, label = { Text("بانک") })
+                }
+                Button(modifier = Modifier.fillMaxWidth(), onClick = {
+                    val value = amount.toLongOrNull() ?: 0L
+                    if (title.isBlank() || value <= 0) status = "عنوان و مبلغ معتبر وارد کنید."
+                    else scope.launch {
+                        runCatching { dao.addExpense(ExpenseRecordEntity(expenseGroup = group, title = title, amountRial = value, paymentAccountCode = account), "EXP-${System.currentTimeMillis()}") }
+                            .onSuccess { status = "هزینه و سند حسابداری ثبت شد."; title = ""; amount = "" }
+                            .onFailure { status = it.message ?: "ثبت هزینه ناموفق بود." }
+                    }
+                }) { Text("ثبت هزینه و ثبت خودکار سند") }
+                Text("هزینه‌های ثبت‌شده: ${expenses.size}", fontWeight = FontWeight.Bold)
+                expenses.take(30).forEach { item -> ListItem(headlineContent = { Text(item.title) }, supportingContent = { Text("${item.expenseGroup} • ${item.amountRial} ریال") }) }
+            }
+            "PARTNER" -> {
+                if (people.isEmpty()) Text("ابتدا شخص موردنظر را در بخش اشخاص ثبت کنید.") else {
+                    PersonPicker(people, personId) { personId = it }
+                    OutlinedTextField(amount, { amount = it.filter(Char::isDigit) }, label = { Text("مبلغ ریال") }, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(selected = group == "آورده", onClick = { group = "آورده" }, label = { Text("آورده شریک") })
+                        FilterChip(selected = group == "برداشت", onClick = { group = "برداشت" }, label = { Text("برداشت شریک") })
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(selected = account == "1001", onClick = { account = "1001" }, label = { Text("صندوق") })
+                        FilterChip(selected = account == "1002", onClick = { account = "1002" }, label = { Text("بانک") })
+                    }
+                    Button(modifier = Modifier.fillMaxWidth(), onClick = {
+                        val value = amount.toLongOrNull() ?: 0L
+                        if (personId <= 0 || value <= 0) status = "شریک و مبلغ معتبر انتخاب کنید."
+                        else scope.launch {
+                            runCatching { dao.addShareholderCapital(ShareholderTransactionEntity(personId = personId, transactionType = if (group == "برداشت") "WITHDRAWAL" else "CONTRIBUTION", amountRial = value, accountCode = account), "SH-${System.currentTimeMillis()}") }
+                                .onSuccess { status = "سند آورده/برداشت شریک ثبت شد."; amount = "" }
+                                .onFailure { status = it.message ?: "ثبت ناموفق بود." }
+                        }
+                    }) { Text("ثبت عملیات و سند حسابداری") }
+                    Divider()
+                    Text("تعریف درصد سهم شریک", fontWeight = FontWeight.Bold)
+                    OutlinedTextField(capitalShare, { capitalShare = it.filter(Char::isDigit) }, label = { Text("درصد سهم سرمایه (۰ تا ۱۰۰)") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(profitShare, { profitShare = it.filter(Char::isDigit) }, label = { Text("درصد سهم سود و زیان (۰ تا ۱۰۰)") }, modifier = Modifier.fillMaxWidth())
+                    Button(modifier = Modifier.fillMaxWidth(), onClick = {
+                        val c = capitalShare.toIntOrNull() ?: -1; val p = profitShare.toIntOrNull() ?: -1
+                        if (c !in 0..100 || p !in 0..100) status = "درصدها باید بین صفر تا صد باشند."
+                        else scope.launch { runCatching { dao.insertShareholderProfile(ShareholderProfileEntity(personId = personId, capitalShareBasisPoints = c * 100, profitShareBasisPoints = p * 100)) }.onSuccess { status = "درصد سهم ذخیره شد." }.onFailure { status = it.message ?: "ذخیره ناموفق بود." } }
+                    }) { Text("ذخیره درصد سهم") }
+                    Text("تخصیص سود و زیان دوره‌ای باید پس از بستن دوره و تأیید سود قابل تقسیم انجام شود؛ این فرم آن را خودکار ثبت نمی‌کند.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            "BANK" -> {
+                OutlinedTextField(title, { title = it }, label = { Text("عنوان حساب (مثلاً بانک ملت جاری)") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(bankName, { bankName = it }, label = { Text("نام بانک") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(accountNumber, { accountNumber = it }, label = { Text("شماره حساب") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(iban, { iban = it }, label = { Text("شماره شبا") }, modifier = Modifier.fillMaxWidth())
+                Button(modifier = Modifier.fillMaxWidth(), onClick = {
+                    if (title.isBlank() || bankName.isBlank() || accountNumber.isBlank()) status = "عنوان، بانک و شماره حساب الزامی است."
+                    else scope.launch { runCatching { dao.insertBankAccount(BankAccountEntity(title = title, bankName = bankName, accountOwner = "", accountNumber = accountNumber, iban = iban, ledgerAccountCode = "1002")) }.onSuccess { status = "حساب بانکی ثبت شد."; title = ""; bankName = ""; accountNumber = ""; iban = "" }.onFailure { status = "شماره حساب تکراری یا اطلاعات نامعتبر است." } }
+                }) { Text("ثبت حساب بانکی") }
+                banks.forEach { ListItem(headlineContent = { Text(it.title) }, supportingContent = { Text("${it.bankName} • ${it.accountNumber} • شبا ${it.iban}") }) }
+                Text("در این مرحله حساب‌های بانکی مستقل تعریف می‌شوند، اما گردش هر حساب هنوز به تفکیک دفتر معین بانکی پیاده‌سازی نشده است.", style = MaterialTheme.typography.bodySmall)
+            }
+            else -> {
+                if (people.isEmpty()) Text("ابتدا شخص را ثبت کنید.") else {
+                    PersonPicker(people, personId) { personId = it }
+                    Text("نقش شخص")
+                    listOf("OWNER" to "صاحب بار", "BUYER" to "خریدار", "DRIVER" to "راننده", "PARTNER" to "شریک", "SUPPLIER" to "فروشنده").forEach { (key, label) ->
+                        FilterChip(selected = role == key, onClick = { role = key }, label = { Text(label) })
+                    }
+                    OutlinedTextField(title, { title = it }, label = { Text("آدرس") }, modifier = Modifier.fillMaxWidth())
+                    Button(modifier = Modifier.fillMaxWidth(), onClick = {
+                        if (personId <= 0) status = "شخص را انتخاب کنید."
+                        else scope.launch { runCatching { dao.addPersonRole(PersonRoleEntity(personId = personId, role = role, address = title)) }.onSuccess { status = "نقش شخص ثبت شد."; title = "" }.onFailure { status = it.message ?: "ثبت ناموفق بود." } }
+                    }) { Text("ثبت نقش و اطلاعات تکمیلی") }
+                }
+            }
+        }
+        if (status.isNotBlank()) Text(status, color = if (status.contains("ناموفق") || status.contains("معتبر") || status.contains("الزامی")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PersonPicker(people: List<PersonEntity>, selectedId: Long, onSelected: (Long) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    val selectedName = people.firstOrNull { it.id == selectedId }?.name ?: "انتخاب شخص"
+    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
+        OutlinedTextField(value = selectedName, onValueChange = {}, readOnly = true, label = { Text("شخص") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) }, modifier = Modifier.menuAnchor().fillMaxWidth())
+        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            people.forEach { p -> DropdownMenuItem(text = { Text(p.name) }, onClick = { onSelected(p.id); expanded = false }) }
+        }
     }
 }

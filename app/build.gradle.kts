@@ -13,8 +13,8 @@ android {
         applicationId = "ir.barforooshi.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 11
-        versionName = "0.14.0"
+        versionCode = 21
+        versionName = "0.21.0"
     }
 
     buildFeatures { compose = true }
@@ -30,6 +30,7 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.10.0")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-tooling-preview")
+    implementation("androidx.compose.animation:animation")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")

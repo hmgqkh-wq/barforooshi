@@ -266,3 +266,84 @@ data class ItemProfitRow(
     val itemId: Long, val itemName: String, val cargoFileNumber: String,
     val grossSalesRial: Long, val returnedSalesRial: Long, val costOfGoodsSoldRial: Long
 )
+
+/** اطلاعات تکمیلی شخص؛ نقش‌ها مستقل‌اند تا یک شخص چند نقش داشته باشد. */
+@Entity(tableName = "person_roles", indices = [Index("personId"), Index("role")])
+data class PersonRoleEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val personId: Long,
+    val role: String, // OWNER, BUYER, DRIVER, PARTNER, SUPPLIER
+    val address: String = "",
+    val nationalId: String = "",
+    val bankInfo: String = "",
+    val creditLimitRial: Long = 0,
+    val dueDays: Int = 0,
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "bank_accounts", indices = [Index(value = ["accountNumber"], unique = true)])
+data class BankAccountEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val title: String,
+    val bankName: String,
+    val accountOwner: String,
+    val accountNumber: String,
+    val iban: String = "",
+    val ledgerAccountCode: String,
+    val isActive: Boolean = true,
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "expense_records", indices = [Index("personId"), Index("cargoFileId"), Index("createdAt")])
+data class ExpenseRecordEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val expenseGroup: String,
+    val title: String,
+    val amountRial: Long,
+    val personId: Long? = null,
+    val cargoFileId: Long? = null,
+    val paymentAccountCode: String,
+    val referenceNumber: String = "",
+    val note: String = "",
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "shareholder_profiles", indices = [Index(value = ["personId"], unique = true)])
+data class ShareholderProfileEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val personId: Long,
+    val capitalShareBasisPoints: Int,
+    val profitShareBasisPoints: Int,
+    val effectiveFrom: Long = System.currentTimeMillis(),
+    val note: String = ""
+)
+
+@Entity(tableName = "shareholder_transactions", indices = [Index("personId"), Index("createdAt")])
+data class ShareholderTransactionEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val personId: Long,
+    val transactionType: String, // CONTRIBUTION, WITHDRAWAL, PROFIT_ALLOCATION, LOSS_ALLOCATION
+    val amountRial: Long,
+    val accountCode: String,
+    val referenceNumber: String = "",
+    val note: String = "",
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "cargo_attachments", indices = [Index("cargoFileId")])
+data class CargoAttachmentEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val cargoFileId: Long,
+    val displayName: String,
+    val mimeType: String,
+    val contentUri: String,
+    val note: String = "",
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "operational_settings")
+data class OperationalSettingEntity(
+    @PrimaryKey val settingKey: String,
+    val settingValue: String,
+    val updatedAt: Long = System.currentTimeMillis()
+)

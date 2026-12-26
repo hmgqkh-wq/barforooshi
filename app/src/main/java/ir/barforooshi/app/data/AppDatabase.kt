@@ -12,9 +12,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         PersonEntity::class, CargoFileEntity::class, CargoItemEntity::class, InventoryMovementEntity::class,
         SaleEntity::class, SaleReturnEntity::class, JournalEntryEntity::class,
         JournalLineEntity::class, AccountEntity::class, AuditLogEntity::class,
-        WeighingEntity::class, PurchaseCostEntity::class, FreightChargeEntity::class, PurchaseRecordEntity::class, ItemPurchaseRecordEntity::class, OwnerAdvanceEntity::class, SettlementEntity::class, MoneyTransactionEntity::class, CheckEntity::class
+        WeighingEntity::class, PurchaseCostEntity::class, FreightChargeEntity::class, PurchaseRecordEntity::class, ItemPurchaseRecordEntity::class, OwnerAdvanceEntity::class, SettlementEntity::class, MoneyTransactionEntity::class, CheckEntity::class, PersonRoleEntity::class, BankAccountEntity::class, ExpenseRecordEntity::class,
+        ShareholderProfileEntity::class, ShareholderTransactionEntity::class, CargoAttachmentEntity::class, OperationalSettingEntity::class
     ],
-    version = 10,
+    version = 11,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -23,6 +24,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun saleDao(): SaleDao
     abstract fun operationsDao(): OperationsDao
     abstract fun financialReportsDao(): FinancialReportsDao
+    abstract fun extendedFinanceDao(): ExtendedFinanceDao
 
     companion object {
         private val MIGRATION_3_4 = object : Migration(3, 4) {
@@ -129,13 +131,43 @@ abstract class AppDatabase : RoomDatabase() {
                 arrayOf("4202","بازیافت کسورات/هزینه‌ها - نیازمند بازبینی","REVENUE","CREDIT","4000","2"),
                 arrayOf("5000","هزینه‌ها و بهای تمام‌شده","EXPENSE","DEBIT",null,"1"),
                 arrayOf("5101","بهای تمام‌شده کالای فروش‌رفته","EXPENSE","DEBIT","5000","2"),
-                arrayOf("5202","هزینه کرایه مقصد","EXPENSE","DEBIT","5000","2")
+                arrayOf("5202","هزینه کرایه مقصد","EXPENSE","DEBIT","5000","2"),
+                arrayOf("5300","سایر هزینه‌های عملیاتی","EXPENSE","DEBIT","5000","2"),
+                arrayOf("3000","حقوق مالکانه و سرمایه","EQUITY","CREDIT",null,"1"),
+                arrayOf("3101","سرمایه شرکا","EQUITY","CREDIT","3000","2"),
+                arrayOf("3102","برداشت شرکا","EQUITY","DEBIT","3000","2")
             )
             val stmt = db.compileStatement("INSERT OR IGNORE INTO accounts(code,title,accountType,normalSide,parentCode,level,isActive) VALUES(?,?,?,?,?,?,1)")
             rows.forEach { a ->
                 stmt.clearBindings(); stmt.bindString(1,a[0]!!); stmt.bindString(2,a[1]!!); stmt.bindString(3,a[2]!!); stmt.bindString(4,a[3]!!)
                 if (a[4] == null) stmt.bindNull(5) else stmt.bindString(5,a[4]!!)
                 stmt.bindLong(6,a[5]!!.toLong()); stmt.executeInsert()
+            }
+        }
+
+        private val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS person_roles (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, personId INTEGER NOT NULL, role TEXT NOT NULL, address TEXT NOT NULL, nationalId TEXT NOT NULL, bankInfo TEXT NOT NULL, creditLimitRial INTEGER NOT NULL, dueDays INTEGER NOT NULL, createdAt INTEGER NOT NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_person_roles_personId ON person_roles(personId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_person_roles_role ON person_roles(role)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS bank_accounts (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, title TEXT NOT NULL, bankName TEXT NOT NULL, accountOwner TEXT NOT NULL, accountNumber TEXT NOT NULL, iban TEXT NOT NULL, ledgerAccountCode TEXT NOT NULL, isActive INTEGER NOT NULL, createdAt INTEGER NOT NULL)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_bank_accounts_accountNumber ON bank_accounts(accountNumber)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS expense_records (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, expenseGroup TEXT NOT NULL, title TEXT NOT NULL, amountRial INTEGER NOT NULL, personId INTEGER, cargoFileId INTEGER, paymentAccountCode TEXT NOT NULL, referenceNumber TEXT NOT NULL, note TEXT NOT NULL, createdAt INTEGER NOT NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_expense_records_personId ON expense_records(personId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_expense_records_cargoFileId ON expense_records(cargoFileId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_expense_records_createdAt ON expense_records(createdAt)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS shareholder_profiles (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, personId INTEGER NOT NULL, capitalShareBasisPoints INTEGER NOT NULL, profitShareBasisPoints INTEGER NOT NULL, effectiveFrom INTEGER NOT NULL, note TEXT NOT NULL)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_shareholder_profiles_personId ON shareholder_profiles(personId)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS shareholder_transactions (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, personId INTEGER NOT NULL, transactionType TEXT NOT NULL, amountRial INTEGER NOT NULL, accountCode TEXT NOT NULL, referenceNumber TEXT NOT NULL, note TEXT NOT NULL, createdAt INTEGER NOT NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_shareholder_transactions_personId ON shareholder_transactions(personId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_shareholder_transactions_createdAt ON shareholder_transactions(createdAt)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS cargo_attachments (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, cargoFileId INTEGER NOT NULL, displayName TEXT NOT NULL, mimeType TEXT NOT NULL, contentUri TEXT NOT NULL, note TEXT NOT NULL, createdAt INTEGER NOT NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_cargo_attachments_cargoFileId ON cargo_attachments(cargoFileId)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS operational_settings (settingKey TEXT NOT NULL PRIMARY KEY, settingValue TEXT NOT NULL, updatedAt INTEGER NOT NULL)")
+                db.execSQL("INSERT OR IGNORE INTO accounts(code,title,accountType,normalSide,parentCode,level,isActive) VALUES ('5300','سایر هزینه‌های عملیاتی','EXPENSE','DEBIT','5000',2,1)")
+                db.execSQL("INSERT OR IGNORE INTO accounts(code,title,accountType,normalSide,parentCode,level,isActive) VALUES ('3000','حقوق مالکانه و سرمایه','EQUITY','CREDIT',NULL,1,1)")
+                db.execSQL("INSERT OR IGNORE INTO accounts(code,title,accountType,normalSide,parentCode,level,isActive) VALUES ('3101','سرمایه شرکا','EQUITY','CREDIT','3000',2,1)")
+                db.execSQL("INSERT OR IGNORE INTO accounts(code,title,accountType,normalSide,parentCode,level,isActive) VALUES ('3102','برداشت شرکا','EQUITY','DEBIT','3000',2,1)")
             }
         }
 
@@ -146,7 +178,7 @@ abstract class AppDatabase : RoomDatabase() {
                     context.applicationContext,
                     AppDatabase::class.java,
                     "barforooshi.db"
-                ).addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
+                ).addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
                     .addCallback(object : RoomDatabase.Callback() {
                         override fun onCreate(db: SupportSQLiteDatabase) { seedAccounts(db) }
                     }).build().also { INSTANCE = it }
