@@ -189,6 +189,7 @@ private fun PeopleScreen(db: AppDatabase, people: List<PersonEntity>, modifier: 
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CargoScreen(db: AppDatabase, people: List<PersonEntity>, cargos: List<CargoFileEntity>, modifier: Modifier = Modifier) {
     var number by remember { mutableStateOf("") }
@@ -383,6 +384,7 @@ private fun CargoDropdown(cargos: List<CargoFileEntity>, selectedId: Long?, onSe
 }
 
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CargoItemDropdown(items: List<CargoItemEntity>, selectedId: Long?, onSelected: (Long) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
@@ -506,6 +508,7 @@ private fun SalesScreen(db: AppDatabase, people: List<PersonEntity>, cargos: Lis
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ReturnScreen(db: AppDatabase, modifier: Modifier = Modifier) {
     val sales by db.saleDao().observeSales().collectAsState(initial = emptyList())
@@ -637,6 +640,7 @@ private fun MoneyScreen(db: AppDatabase, people: List<PersonEntity>, cargos: Lis
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SettlementScreen(db: AppDatabase, cargos: List<CargoFileEntity>, modifier: Modifier = Modifier) {
     val commissionCargos = cargos.filter { it.arrangement == "COMMISSION" }
