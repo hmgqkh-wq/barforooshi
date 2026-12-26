@@ -43,7 +43,3 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
 
-
-## نسخه ۰٫۲۸٫۰ — بازچینی منو بر اساس فلوچارت
-
-برای جزئیات تغییرات، فایل `CHANGELOG_MIVE_028_FA.md` را ببینید.
