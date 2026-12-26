@@ -5,6 +5,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.widget.Toast
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -78,105 +81,81 @@ fun BarforooshiApp(database: AppDatabase) {
             MenuEntry("بارهای موجود", "مشاهده پرونده‌ها و وضعیت موجودی", Icons.Default.Inventory2, "پرونده‌های بار"),
             MenuEntry("خریدها", "ثبت خرید و قیمت کالا", Icons.Default.ShoppingCart, "خرید"),
             MenuEntry("بارهای حق‌العمل‌کاری", "پرونده‌های امانی و درصد توافقی", Icons.Default.Assignment, "پرونده‌های بار"),
-            MenuEntry("باسکول‌ها", "ثبت وزن ورودی و اطلاعات توزین", Icons.Default.Scale, "ورود و باسکول"),
-            MenuEntry("کرایه رانندگان", "کرایه حمل و پرداختی راننده", Icons.Default.LocalShipping, "مالی و حسابداری"),
-            MenuEntry("مشخصات بارنامه", "شماره پرونده، تاریخ‌ها، صاحب بار، راننده، پلاک و کالا", Icons.Default.Description),
-            MenuEntry("تعداد و وزن ورودی", "تعداد اولیه، وزن بار و نوع مالکیت", Icons.Default.Scale),
-            MenuEntry("کرایه و مدارک بار", "کرایه کل، پرداختی، مانده و پیوست مدارک", Icons.Default.AttachFile),
-            MenuEntry("باسکول شهرستان و تهران", "وزن پر، وزن خالی، خالص و اختلاف دو باسکول", Icons.Default.Scale),
-            MenuEntry("موجودی و وضعیت پرونده", "موجودی اولیه، فروش، افت، ضایعات و مانده", Icons.Default.Inventory)
+            MenuEntry("باسکول شهرستان و تهران", "ثبت و مقایسه وزن‌های مبدأ و مقصد", Icons.Default.Scale, "ورود و باسکول"),
+            MenuEntry("کرایه رانندگان", "ثبت کرایه، پرداختی و مانده راننده", Icons.Default.LocalShipping, "مالی و حسابداری")
         ),
         "فروش" to listOf(
-            MenuEntry("ثبت فروش", "صدور فاکتور و انتخاب پرونده بار", Icons.Default.AddShoppingCart, "فروش"),
-            MenuEntry("فروش‌های نقدی", "فاکتورهای تسویه‌شده", Icons.Default.Payments, "فروش"),
-            MenuEntry("فروش‌های نسیه", "فاکتورها و مطالبات باز", Icons.Default.RequestQuote, "فروش"),
-            MenuEntry("خریداران", "مدیریت اطلاعات خریداران", Icons.Default.People, "اشخاص و صاحبان بار"),
-            MenuEntry("مانده فروش", "مشاهده مانده مطالبات", Icons.Default.AccountBalanceWallet, "گزارش‌ها"),
-            MenuEntry("برگشت از فروش", "ثبت کالای برگشتی", Icons.Default.Replay, "برگشت از فروش"),
-            MenuEntry("جزئیات فاکتور فروش", "شماره، تاریخ، بار، خریدار، کالا، تعداد و وزن", Icons.Default.Receipt),
-            MenuEntry("قیمت و مبلغ فروش", "قیمت واحد، قیمت هر کیلو، مبلغ کل و مانده طلب", Icons.Default.Payments),
-            MenuEntry("روش‌های دریافت وجه", "نقد، کارتخوان، واریز، چک و سایر روش‌ها", Icons.Default.CreditCard),
-            MenuEntry("اعتبار و سررسید خریدار", "اطلاعات تماس، سقف اعتبار و سررسید بدهی", Icons.Default.Event)
+            MenuEntry("ثبت فروش نقدی", "ثبت فروش و دریافت نقدی", Icons.Default.Payments, "فروش"),
+            MenuEntry("ثبت فروش نسیه", "ثبت فروش و ایجاد مانده خریدار", Icons.Default.RequestQuote, "فروش"),
+            MenuEntry("خریداران", "ثبت و مشاهده اطلاعات خریداران", Icons.Default.People, "اشخاص و صاحبان بار"),
+            MenuEntry("مانده حساب خریداران", "مشاهده مانده و مطالبات خریداران", Icons.Default.AccountBalanceWallet, "گزارش‌ها")
         ),
         "صافی و تسویه" to listOf(
-            MenuEntry("صافی بارهای خریداری‌شده", "محاسبه بهای خرید، فروش و سود", Icons.Default.Calculate, "صافی و تسویه"),
-            MenuEntry("صافی صاحبان بار", "صورت‌حساب صاحب بار", Icons.Default.ReceiptLong, "صافی و تسویه"),
-            MenuEntry("محاسبه افت", "ثبت افت و ضایعات کالا", Icons.Default.RemoveCircle, "ثبت افت"),
-            MenuEntry("حق‌العمل و کسورات", "درصد توافقی و هزینه‌های بار", Icons.Default.Percent, "صافی و تسویه"),
-            MenuEntry("تسویه نهایی", "ثبت پرداخت و مانده تسویه", Icons.Default.PriceCheck, "صافی و تسویه"),
-            MenuEntry("چاپ صافی", "صورت‌حساب تفصیلی", Icons.Default.Print, "صافی و تسویه"),
-            MenuEntry("جزئیات صافی خرید", "بهای خرید، فروش کل، هزینه، افت و سود خالص", Icons.Default.Calculate),
-            MenuEntry("جزئیات صاحب بار", "وزن ورودی و فروخته‌شده، فروش‌ها و فروش کل", Icons.Default.Person),
-            MenuEntry("جزئیات محاسبه افت", "وزن مبنا، مقدار و درصد افت، مبلغ و موجودی", Icons.Default.TrendingUp),
-            MenuEntry("جزئیات حق‌العمل", "درصد توافقی، مبنا، کارمزد و مبلغ ثابت", Icons.Default.Percent),
-            MenuEntry("هزینه‌ها و کسورات", "حمل، تخلیه، بارگیری، باسکول، انبار و سایر هزینه‌ها", Icons.Default.ReceiptLong),
-            MenuEntry("پرداخت نهایی و مانده", "پیش‌پرداخت، مبلغ قابل پرداخت و مانده تسویه", Icons.Default.PriceCheck)
+            MenuEntry("صافی بارهای خریداری‌شده", "محاسبه بهای خرید، فروش، هزینه و سود", Icons.Default.Calculate, "صافی و تسویه"),
+            MenuEntry("صافی صاحبان بار", "محاسبه سهم صاحب بار پس از فروش", Icons.Default.ReceiptLong, "صافی و تسویه"),
+            MenuEntry("محاسبه افت و ضایعات", "ثبت و محاسبه افت بر اساس وزن‌ها", Icons.Default.RemoveCircle, "ثبت افت"),
+            MenuEntry("حق‌العمل و کسورات", "محاسبه درصد یا مبلغ توافقی و کسورات", Icons.Default.Percent, "صافی و تسویه"),
+            MenuEntry("هزینه‌های قابل کسر", "کرایه، تخلیه، بارگیری و باسکول", Icons.Default.Receipt, "صافی و تسویه"),
+            MenuEntry("تسویه نهایی", "ثبت پرداخت و مشاهده مانده صاحب بار", Icons.Default.PriceCheck, "صافی و تسویه")
         ),
         "اشخاص و حساب‌ها" to listOf(
-            MenuEntry("صاحبان بار و فروشندگان", "ثبت و مشاهده اشخاص", Icons.Default.Person, "اشخاص و صاحبان بار"),
-            MenuEntry("خریداران", "اطلاعات خریداران", Icons.Default.People, "اشخاص و صاحبان بار"),
-            MenuEntry("رانندگان", "اطلاعات رانندگان", Icons.Default.LocalShipping, "اشخاص و صاحبان بار"),
-            MenuEntry("شرکا", "اطلاعات شرکا", Icons.Default.Groups, "اشخاص و صاحبان بار"),
-            MenuEntry("بدهکاران و بستانکاران", "مانده حساب اشخاص", Icons.Default.AccountBalanceWallet, "گزارش‌ها"),
-            MenuEntry("گردش حساب اشخاص", "دریافت، پرداخت و مانده", Icons.Default.History, "گزارش‌ها"),
-            MenuEntry("تعریف و مدیریت اشخاص", "کد، نام، نقش، تلفن، آدرس و اطلاعات بانکی", Icons.Default.Badge, "نقش‌های اشخاص"),
-            MenuEntry("اسناد گردش حساب", "تاریخ، شماره سند، روش، حساب، چک و شرح", Icons.Default.MenuBook),
-            MenuEntry("مانده بدهکار و بستانکار", "جمع بدهکار، بستانکار، مانده و چاپ", Icons.Default.AccountBalanceWallet)
+            MenuEntry("صاحبان بار", "ثبت و مدیریت صاحبان بار", Icons.Default.Person, "اشخاص و صاحبان بار"),
+            MenuEntry("خریداران", "ثبت و مدیریت خریداران", Icons.Default.People, "اشخاص و صاحبان بار"),
+            MenuEntry("رانندگان", "اطلاعات رانندگان و طرف‌حساب حمل", Icons.Default.LocalShipping, "اشخاص و صاحبان بار"),
+            MenuEntry("حساب‌های متفرقه", "ثبت سایر اشخاص و طرف‌حساب‌ها", Icons.Default.Badge, "اشخاص و صاحبان بار"),
+            MenuEntry("شرکا", "اطلاعات شرکا و حساب جاری", Icons.Default.Groups, "آورده و برداشت شرکا")
         ),
         "مالی و حسابداری" to listOf(
-            MenuEntry("صندوق و بانک‌ها", "موجودی و گردش حساب‌ها", Icons.Default.AccountBalance, "مالی و حسابداری"),
-            MenuEntry("دریافت و پرداخت", "ثبت اسناد مالی", Icons.Default.SwapHoriz, "مالی و حسابداری"),
-            MenuEntry("چک‌های دریافتی و پرداختی", "سررسید، وصول و وضعیت چک", Icons.Default.ReceiptLong, "خزانه و چک‌ها"),
-            MenuEntry("هزینه‌ها", "ثبت هزینه‌های عمومی و بار", Icons.Default.Payments, "مالی و حسابداری"),
-            MenuEntry("آورده و برداشت شرکا", "سرمایه و حساب جاری شرکا", Icons.Default.Groups, "مالی و حسابداری"),
-            MenuEntry("گردش حساب و دفاتر", "دفتر کل و معین", Icons.Default.MenuBook, "گزارش‌ها"),
-            MenuEntry("مدیریت صندوق", "تعریف صندوق، دریافت، پرداخت، انتقال و موجودی روز", Icons.Default.PointOfSale, "مالی و حسابداری"),
-            MenuEntry("مدیریت بانک‌ها", "اطلاعات حساب، واریز، برداشت، انتقال و مغایرت", Icons.Default.AccountBalance, "مدیریت حساب‌های بانکی"),
-            MenuEntry("آورده شرکا", "شریک، نوع آورده، مبلغ و حساب مقصد", Icons.Default.Groups, "آورده و برداشت شرکا"),
-            MenuEntry("اسناد دریافت و پرداخت", "طرف حساب، بابت، مبلغ، روش و مرجع", Icons.Default.SwapHoriz),
-            MenuEntry("چک‌های دریافتی", "صادرکننده، صیاد، مبلغ، سررسید و وضعیت", Icons.Default.Phone),
-            MenuEntry("چک‌های پرداختی", "دریافت‌کننده، بانک، صیاد، مبلغ و وضعیت", Icons.Default.Phone),
-            MenuEntry("پیگیری چک‌ها", "وصول، پرداخت، واگذاری، برگشت و جایگزینی", Icons.Default.CheckCircle),
-            MenuEntry("ثبت هزینه‌ها", "گروه، عنوان، طرف حساب، روش پرداخت و پیوست", Icons.Default.Receipt, "ثبت هزینه"),
-            MenuEntry("سرمایه و جاری شرکا", "درصد سهم، آورده، برداشت و سهم سود و زیان", Icons.Default.AccountBalanceWallet),
-            MenuEntry("تسویه حساب اشخاص", "بدهی، طلب، ثبت تسویه و مانده جدید", Icons.Default.Group)
+            MenuEntry("صندوق", "موجودی و گردش نقدی صندوق", Icons.Default.PointOfSale, "مالی و حسابداری"),
+            MenuEntry("بانک‌ها", "حساب‌ها و گردش بانکی", Icons.Default.AccountBalance, "مدیریت حساب‌های بانکی"),
+            MenuEntry("دریافت وجه", "ثبت دریافت از اشخاص", Icons.Default.SwapHoriz, "مالی و حسابداری"),
+            MenuEntry("پرداخت وجه", "ثبت پرداخت به اشخاص", Icons.Default.SwapHoriz, "مالی و حسابداری"),
+            MenuEntry("چک‌ها", "ثبت و پیگیری چک‌های دریافتی و پرداختی", Icons.Default.ReceiptLong, "خزانه و چک‌ها"),
+            MenuEntry("هزینه‌ها", "ثبت هزینه‌های بار و مجموعه", Icons.Default.Payments, "ثبت هزینه"),
+            MenuEntry("شرکا", "آورده و برداشت شرکا", Icons.Default.Groups, "آورده و برداشت شرکا"),
+            MenuEntry("گردش حساب", "مشاهده گردش حساب‌ها", Icons.Default.MenuBook, "گزارش‌ها")
         ),
         "گزارشات" to listOf(
-            MenuEntry("تراز روزانه و ماهانه", "خلاصه عملکرد دوره", Icons.Default.CalendarMonth, "گزارش‌ها"),
-            MenuEntry("سود و زیان", "درآمد، بهای خرید و هزینه‌ها", Icons.Default.TrendingUp, "گزارش‌ها"),
-            MenuEntry("گزارش بارها و موجودی", "وزن، افت و مانده کالا", Icons.Default.Inventory, "گزارش‌ها"),
-            MenuEntry("گزارش فروش و صافی", "فاکتورها و تسویه‌ها", Icons.Default.Assessment, "گزارش‌ها"),
-            MenuEntry("گزارش چک‌ها", "سررسید و وضعیت اسناد", Icons.Default.ReceiptLong, "گزارش‌ها"),
-            MenuEntry("گزارش شرکا", "آورده، برداشت و سهم سود", Icons.Default.Groups, "گزارش‌ها"),
-            MenuEntry("تراز سالانه", "گزارش عملکرد سالانه", Icons.Default.CalendarMonth),
-            MenuEntry("تراز آزمایشی و ترازنامه", "مانده حساب‌ها و وضعیت مالی", Icons.Default.Assessment),
-            MenuEntry("گردش صندوق و بانک", "ورودی، خروجی و مانده حساب‌ها", Icons.Default.AccountBalance),
-            MenuEntry("بدهکاران و بستانکاران", "فهرست مطالبات و بدهی‌ها", Icons.Default.People),
-            MenuEntry("گزارش موجودی و افت", "موجودی کالا، افت و ضایعات", Icons.Default.Inventory),
-            MenuEntry("گزارش کرایه و هزینه‌ها", "هزینه حمل، تخلیه و سایر مخارج", Icons.Default.LocalShipping)
+            MenuEntry("تراز حساب‌ها", "مشاهده تراز و مانده حساب‌ها", Icons.Default.Assessment, "گزارش‌ها")
         ),
         "تنظیمات" to listOf(
-            MenuEntry("پشتیبان‌گیری و بازیابی", "ذخیره امن و بازیابی اطلاعات", Icons.Default.Backup, "تنظیمات و پشتیبان‌گیری"),
-            MenuEntry("تعریف کالا و بسته‌بندی", "مدیریت اطلاعات پایه کالا", Icons.Default.Category),
-            MenuEntry("کاربران و سطح دسترسی", "مدیریت کاربران برنامه", Icons.Default.AdminPanelSettings),
-            MenuEntry("تنظیمات چاپ", "سربرگ و خروجی اسناد", Icons.Default.Print),
-            MenuEntry("تاریخچه عملیات", "پیگیری تغییرات و فعالیت‌ها", Icons.Default.History, "تاریخچه عملیات"),
-            MenuEntry("تغییر تاریخ روز", "تاریخ عملیاتی، علت و ثبت کاربر و زمان", Icons.Default.Today),
-            MenuEntry("تعریف بانک و صندوق", "مدیریت حساب‌های مالی", Icons.Default.AccountBalance),
-            MenuEntry("تعریف روش پرداخت", "نقد، کارتخوان، واریز، چک و سایر روش‌ها", Icons.Default.CreditCard),
-            MenuEntry("تعریف گروه هزینه", "دسته‌بندی هزینه‌های مجموعه و بار", Icons.Default.Category)
+            MenuEntry("تاریخ کاری", "تعیین تاریخ روز کاری", Icons.Default.Today, "تغییر تاریخ روز"),
+            MenuEntry("پیامک", "تنظیم و ارسال پیامک‌های برنامه", Icons.Default.NotificationsNone),
+            MenuEntry("پشتیبان‌گیری", "تهیه و بازیابی نسخه پشتیبان", Icons.Default.Backup, "تنظیمات و پشتیبان‌گیری")
         )
     )
 
     val isSection = selected.startsWith("منو:")
     val sectionTitle = selected.removePrefix("منو:")
     Scaffold(
+        floatingActionButton = {
+            val quickCreateDestination = when {
+                selected == "منو:عملیات بار" -> "پرونده‌های بار"
+                selected == "منو:فروش" -> "فروش"
+                selected == "منو:صافی و تسویه" -> "صافی و تسویه"
+                selected == "منو:اشخاص و حساب‌ها" -> "اشخاص و صاحبان بار"
+                selected == "منو:مالی و حسابداری" -> "مالی و حسابداری"
+                selected == "پرونده‌های بار" || selected == "فروش" || selected == "اشخاص و صاحبان بار" || selected == "مالی و حسابداری" -> selected
+                else -> null
+            }
+            if (quickCreateDestination != null) {
+                FloatingActionButton(
+                    onClick = {
+                        if (quickCreateDestination == selected) {
+                            Toast.makeText(context, "برای ثبت، فرم همین صفحه را تکمیل و دکمه ثبت را بزنید.", Toast.LENGTH_SHORT).show()
+                        } else open(quickCreateDestination)
+                    },
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                ) { Icon(Icons.Default.Add, contentDescription = "ثبت جدید") }
+            }
+        },
         topBar = {
             TopAppBar(
                 title = {
                     Column {
-                        Text(if (selected == "داشبورد") "بارفروشی" else if (isSection) sectionTitle else selected, fontWeight = FontWeight.Bold)
-                        if (selected == "داشبورد") Text("سامانه مدیریت و حسابداری", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(if (selected == "داشبورد") "Mive" else if (isSection) sectionTitle else selected, fontWeight = FontWeight.Bold)
+                        if (selected == "داشبورد") Text("مدیریت هوشمند بار و فروش", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 },
                 navigationIcon = {
@@ -260,10 +239,20 @@ fun BarforooshiApp(database: AppDatabase) {
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     item {
+                        Card(shape = MaterialTheme.shapes.extraLarge, elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)) {
+                            Image(
+                                painter = painterResource(id = ir.barforooshi.app.R.drawable.mive_fruit_header),
+                                contentDescription = "تصویر میوه‌های تازه Mive",
+                                modifier = Modifier.fillMaxWidth().height(126.dp),
+                                contentScale = ContentScale.Crop
+                            )
+                        }
+                    }
+                    item {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text("داشبورد مدیریت", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
-                                Text("نمای کلی بارفروشی و حساب‌ها", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("Mive", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
+                                Text("مدیریت هوشمند بار و فروش", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface, shadowElevation = 2.dp) {
                                 IconButton(onClick = { open("گزارش‌ها") }) { Icon(Icons.Default.NotificationsNone, contentDescription = "اعلان‌ها") }
@@ -385,6 +374,8 @@ private fun OperationalCatalogScreen(
     val entries by dao.observeOperationalSettings(prefix).collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     var value by remember { mutableStateOf("") }
+    var editingKey by remember { mutableStateOf<String?>(null) }
+    var searchText by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     val help = when (category) {
@@ -410,15 +401,28 @@ private fun OperationalCatalogScreen(
                 enabled = value.isNotBlank() && !busy,
                 onClick = {
                     val clean = value.trim()
-                    if (category == "BUSINESS_DATE" && !Regex("^\\d{4}/\\d{2}/\\d{2}$").matches(clean)) {
-                        error = "تاریخ را به شکل سال/ماه/روز وارد کنید."
+                    val dateParts = clean.split("/")
+                    val validDate = dateParts.size == 3 &&
+                        dateParts[0].length == 4 &&
+                        dateParts[0].toIntOrNull() != null &&
+                        (dateParts[1].toIntOrNull() ?: 0) in 1..12 &&
+                        (dateParts[2].toIntOrNull() ?: 0) in 1..31
+                    val duplicate = entries.any {
+                        it.settingKey != editingKey && it.settingValue.trim().equals(clean, ignoreCase = true)
+                    }
+                    if (category == "BUSINESS_DATE" && !validDate) {
+                        error = "تاریخ را به شکل سال/ماه/روز معتبر وارد کنید."
+                    } else if (category != "BUSINESS_DATE" && duplicate) {
+                        error = "این عنوان قبلاً ثبت شده است."
                     } else {
                         busy = true
                         scope.launch {
                             try {
-                                val key = if (category == "BUSINESS_DATE") "$category:ACTIVE" else "$category:${System.currentTimeMillis()}"
+                                val key = editingKey
+                                    ?: if (category == "BUSINESS_DATE") "$category:ACTIVE" else "$category:${System.currentTimeMillis()}"
                                 dao.saveOperationalSetting(OperationalSettingEntity(settingKey = key, settingValue = clean))
                                 value = ""
+                                editingKey = null
                                 error = ""
                             } catch (e: Exception) {
                                 error = e.message ?: "ذخیره اطلاعات انجام نشد."
@@ -426,15 +430,28 @@ private fun OperationalCatalogScreen(
                         }
                     }
                 }
-            ) { Text("ثبت") }
+            ) { Text(if (editingKey == null) "ثبت" else "ذخیره تغییرات") }
+            if (editingKey != null) {
+                TextButton(onClick = { editingKey = null; value = ""; error = "" }) {
+                    Text("انصراف از ویرایش")
+                }
+            }
         }
         if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         if (entries.isEmpty()) {
             Card(Modifier.fillMaxWidth()) { Text("هنوز موردی ثبت نشده است.", Modifier.padding(14.dp)) }
         } else {
-            Text("موارد ثبت‌شده: ${entries.size}", style = MaterialTheme.typography.labelLarge)
+            OutlinedTextField(
+                value = searchText,
+                onValueChange = { searchText = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = { Text("جست‌وجو در موارد ثبت‌شده") }
+            )
+            val visibleEntries = entries.filter { it.settingValue.contains(searchText, ignoreCase = true) }
+            Text("نمایش ${visibleEntries.size} مورد از ${entries.size} مورد", style = MaterialTheme.typography.labelLarge)
             LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(entries, key = { it.settingKey }) { item ->
+                items(visibleEntries, key = { it.settingKey }) { item ->
                     Card(Modifier.fillMaxWidth()) {
                         Row(
                             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
@@ -442,8 +459,18 @@ private fun OperationalCatalogScreen(
                         ) {
                             Text(item.settingValue, Modifier.weight(1f), fontWeight = FontWeight.Medium)
                             IconButton(onClick = {
+                                value = item.settingValue
+                                editingKey = item.settingKey
+                                error = ""
+                            }) {
+                                Icon(Icons.Default.Edit, contentDescription = "ویرایش", tint = MaterialTheme.colorScheme.primary)
+                            }
+                            IconButton(onClick = {
                                 scope.launch {
-                                    try { dao.deleteOperationalSetting(item.settingKey) }
+                                    try {
+                                        dao.deleteOperationalSetting(item.settingKey)
+                                        if (editingKey == item.settingKey) { editingKey = null; value = "" }
+                                    }
                                     catch (e: Exception) { error = e.message ?: "حذف انجام نشد." }
                                 }
                             }) {
@@ -528,7 +555,8 @@ private fun resolveMenuDestination(title: String, section: String): String = whe
     "عملیات بار" -> when {
         title.contains("باسکول") || title.contains("وزن ورودی") -> "ورود و باسکول"
         title.contains("خرید") -> "خرید"
-        title.contains("موجودی") -> "گزارش‌ها"
+        title.contains("موجودی") || title.contains("بارنامه") || title.contains("حق‌العمل") -> "پرونده‌های بار"
+        title.contains("کرایه") -> "مالی و حسابداری"
         else -> "پرونده‌های بار"
     }
     "فروش" -> when {
@@ -537,7 +565,11 @@ private fun resolveMenuDestination(title: String, section: String): String = whe
         title.contains("خریدار") || title.contains("اعتبار") -> "اشخاص و صاحبان بار"
         else -> "فروش"
     }
-    "صافی و تسویه" -> "صافی و تسویه"
+    "صافی و تسویه" -> when {
+        title.contains("افت") || title.contains("ضایعات") -> "ثبت افت"
+        title.contains("صافی") || title.contains("حق‌العمل") || title.contains("کسورات") || title.contains("تسویه") || title.contains("هزینه") -> "صافی و تسویه"
+        else -> "صافی و تسویه"
+    }
     "اشخاص و حساب‌ها" -> if (title.contains("گردش") || title.contains("مانده") || title.contains("بدهکار") || title.contains("بستانکار")) "گزارش‌ها" else "اشخاص و صاحبان بار"
     "مالی و حسابداری" -> when {
         title.contains("چک") -> "خزانه و چک‌ها"
