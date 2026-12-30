@@ -10,6 +10,7 @@ class FinancialRulesTest {
         assertEquals(1_250L, FinancialRules.kilogramsToGrams("1.250"))
         assertEquals(1_250L, FinancialRules.kilogramsToGrams("۱٫۲۵۰"))
         assertEquals(1_250L, FinancialRules.kilogramsToGrams("١.٢٥٠"))
+        assertEquals(1_250L, FinancialRules.kilogramsToGrams("1,250"))
         assertEquals(null, FinancialRules.kilogramsToGrams("1.0001"))
         assertEquals(null, FinancialRules.kilogramsToGrams("-1"))
         assertEquals(null, FinancialRules.kilogramsToGrams("abc"))
