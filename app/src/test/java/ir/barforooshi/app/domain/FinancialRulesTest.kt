@@ -17,7 +17,8 @@ class FinancialRulesTest {
     }
 
     @Test fun purchaseAndAllocatedCostsUseExactIntegerArithmetic() {
-        assertEquals(1_501L, FinancialRules.purchaseGoodsAmountRial(1_000L, 1_500L) + 1L)
+        assertEquals(1_500L, FinancialRules.purchaseGoodsAmountRial(1_000L, 1_500L))
+        assertEquals(1L, FinancialRules.purchaseGoodsAmountRial(1L, 500L))
         assertEquals(333L, FinancialRules.proportionalCostRial(1_000L, 1L, 3L))
         assertEquals(500L, FinancialRules.proportionalCostRial(1_000L, 1L, 2L))
         assertThrows(ArithmeticException::class.java) {
