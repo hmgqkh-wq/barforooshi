@@ -132,7 +132,7 @@ abstract class OperationsDao {
         val cargo = getCargo(cargoId) ?: error("پرونده بار پیدا نشد.")
         require(cargo.arrangement == "PURCHASED") { "ثبت خرید فقط برای پرونده خریداری‌شده مجاز است." }
         require(getPurchase(cargoId) == null) { "برای این پرونده قبلاً خرید ثبت شده است." }
-        val goodsAmount = Math.round(weightGrams.toDouble() / 1000.0 * unitPriceRialPerKg)
+        val goodsAmount = FinancialRules.purchaseGoodsAmountRial(weightGrams, unitPriceRialPerKg)
         val totalCost = Math.addExact(goodsAmount, unloadingCostRial)
         val purchaseId = insertPurchase(
             PurchaseRecordEntity(
@@ -173,7 +173,7 @@ abstract class OperationsDao {
         require(cargo.arrangement == "PURCHASED") { "ثبت خرید فقط برای پرونده خریداری‌شده مجاز است." }
         require(getCargoItems(cargoId).any { it.id == itemId }) { "ردیف کالا متعلق به این پرونده نیست." }
         require(getItemPurchase(itemId) == null) { "برای این کالا قبلاً خرید ثبت شده است." }
-        val goodsAmount = Math.round(weightGrams.toDouble() / 1000.0 * unitPriceRialPerKg)
+        val goodsAmount = FinancialRules.purchaseGoodsAmountRial(weightGrams, unitPriceRialPerKg)
         val totalCost = Math.addExact(goodsAmount, unloadingCostRial)
         val purchaseId = insertItemPurchase(ItemPurchaseRecordEntity(
             cargoFileId = cargoId, itemId = itemId, purchasedWeightGrams = weightGrams,
@@ -267,8 +267,8 @@ abstract class OperationsDao {
                     ?: error("ابتدا خرید همین کالا را ثبت کنید.")
                 legacyPurchase.totalCostRial to legacyPurchase.purchasedWeightGrams
             }
-            val costOfSale = Math.round(
-                purchaseTotalCostRial.toDouble() * sale.soldWeightGrams / purchasedWeightGrams
+            val costOfSale = FinancialRules.proportionalCostRial(
+                purchaseTotalCostRial, sale.soldWeightGrams, purchasedWeightGrams
             )
             insertJournalLines(listOf(
                 JournalLineEntity(entryId = journalId, accountCode = "1101", debitRial = sale.grossAmountRial, creditRial = 0, personId = sale.buyerPersonId),
@@ -325,8 +325,8 @@ abstract class OperationsDao {
                     ?: error("اطلاعات خرید این کالا موجود نیست.")
                 legacyPurchase.totalCostRial to legacyPurchase.purchasedWeightGrams
             }
-            val restoredCost = Math.round(
-                purchaseTotalCostRial.toDouble() * returnedWeightGrams / purchasedWeightGrams
+            val restoredCost = FinancialRules.proportionalCostRial(
+                purchaseTotalCostRial, returnedWeightGrams, purchasedWeightGrams
             )
             insertJournalLines(listOf(
                 JournalLineEntity(entryId = journalId, accountCode = "4190", debitRial = returnAmountRial, creditRial = 0, personId = sale.buyerPersonId),
@@ -429,10 +429,10 @@ abstract class OperationsDao {
             entryNumber = entryNumber, sourceType = "OWNER_SETTLEMENT", sourceId = settlementId,
             description = "تسویه نهایی صاحب بار پرونده ${cargo.fileNumber}"
         ))
-        val recovery = freight + otherDeductionsRial
+        val recovery = Math.addExact(freight, otherDeductionsRial)
         // پیش‌پرداخت قبلاً بدهی صاحب بار را بدهکار کرده است؛ در صافی فقط حق‌العمل و کسورات
         // از بدهی کسر می‌شوند. مانده قابل پرداخت در حساب 2201 باقی می‌ماند تا هنگام پرداخت واقعی.
-        val commissionAndRecovery = commission + recovery
+        val commissionAndRecovery = Math.addExact(commission, recovery)
         val lines = mutableListOf(
             JournalLineEntity(entryId = journalId, accountCode = "2201", debitRial = commissionAndRecovery, creditRial = 0, personId = cargo.ownerPersonId),
             JournalLineEntity(entryId = journalId, accountCode = "4201", debitRial = 0, creditRial = commission)
@@ -631,7 +631,8 @@ abstract class ExtendedFinanceDao {
     @Insert abstract suspend fun insertJournalLinesInternal(items: List<JournalLineEntity>)
     @Insert abstract suspend fun insertAuditInternal(item: AuditLogEntity)
     @Insert abstract suspend fun insertBankAccount(item: BankAccountEntity): Long
-    @Insert abstract suspend fun insertShareholderProfile(item: ShareholderProfileEntity): Long
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun insertShareholderProfile(item: ShareholderProfileEntity): Long
 
     @Query("SELECT * FROM person_roles WHERE personId=:personId ORDER BY role")
     abstract fun observePersonRoles(personId: Long): Flow<List<PersonRoleEntity>>
