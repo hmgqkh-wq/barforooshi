@@ -919,10 +919,10 @@ private fun IntakeScreen(db: AppDatabase, cargos: List<CargoFileEntity>, modifie
                         tareWeightGrams = t,
                         stage = stage, ticketNumber = ticket.trim(), itemId = itemId
                     )
-                }.onSuccess { message = "ورود بار ثبت شد."; gross = ""; tare = ""; ticket = "" }
+                }.onSuccess { message = if (stage == "DESTINATION") "باسکول مقصد ثبت شد و موجودی انبار افزایش یافت." else "باسکول مبدأ ثبت شد؛ موجودی انبار تغییری نکرد."; gross = ""; tare = ""; ticket = "" }
                  .onFailure { message = it.message ?: "خطا در ثبت اطلاعات" }
             }
-        }, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("ثبت ورود بار") }
+        }, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text(if (stage == "DESTINATION") "ثبت باسکول مقصد و ورود به موجودی" else "ثبت باسکول مبدأ") }
         if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.primary)
     }
 }
