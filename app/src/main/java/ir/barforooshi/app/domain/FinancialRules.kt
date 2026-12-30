@@ -1,18 +1,60 @@
 package ir.barforooshi.app.domain
 
+import java.math.BigDecimal
 import java.math.BigInteger
+import java.math.RoundingMode
 
 /** قواعد مالی مستقل از رابط کاربری؛ وزن به گرم و مبلغ به ریال است. */
 object FinancialRules {
     private val THOUSAND = BigInteger.valueOf(1_000L)
     private val TEN_THOUSAND = BigInteger.valueOf(10_000L)
 
-    /** بهای کالا بر اساس وزن گرم و نرخ ریال/کیلوگرم، با گردکردن ریالی؛ سپس هزینه تخلیه افزوده می‌شود. */
-    fun purchaseCostRial(weightGrams: Long, pricePerKgRial: Long, unloadingCostRial: Long): Long {
-        require(weightGrams >= 0 && pricePerKgRial >= 0 && unloadingCostRial >= 0)
+    /**
+     * Converts a kilogram value to integer grams without floating-point rounding.
+     * Persian/Arabic digits and decimal separators are accepted; precision beyond one gram is rejected.
+     */
+    fun kilogramsToGrams(input: String): Long? {
+        val normalized = buildString {
+            input.trim().forEach { ch ->
+                when {
+                    ch in '۰'..'۹' -> append(('0'.code + ch.code - '۰'.code).toChar())
+                    ch in '٠'..'٩' -> append(('0'.code + ch.code - '٠'.code).toChar())
+                    ch == '٫' -> append('.')
+                    ch == '٬' || ch == ',' || ch == '،' || ch.isWhitespace() -> Unit
+                    else -> append(ch)
+                }
+            }
+        }
+        if (normalized.isEmpty() || !normalized.matches(Regex("(?:[0-9]+(?:\\.[0-9]{0,3})?|\\.[0-9]{1,3})"))) {
+            return null
+        }
+        return runCatching {
+            BigDecimal(normalized)
+                .movePointRight(3)
+                .setScale(0, RoundingMode.UNNECESSARY)
+                .longValueExact()
+        }.getOrNull()
+    }
+
+    /** Exact integer-rial amount for weight in grams and price per kilogram, rounded half-up. */
+    fun purchaseGoodsAmountRial(weightGrams: Long, pricePerKgRial: Long): Long {
+        require(weightGrams >= 0 && pricePerKgRial >= 0)
         val numerator = BigInteger.valueOf(weightGrams).multiply(BigInteger.valueOf(pricePerKgRial))
-        val goodsCost = numerator.add(THOUSAND.divide(BigInteger.valueOf(2L))).divide(THOUSAND)
-        return goodsCost.add(BigInteger.valueOf(unloadingCostRial)).longValueExact()
+        return numerator.add(THOUSAND.divide(BigInteger.valueOf(2L))).divide(THOUSAND).longValueExact()
+    }
+
+    /** Allocates a total cost proportionally to a weight, with exact integer arithmetic and half-up rounding. */
+    fun proportionalCostRial(totalCostRial: Long, partWeightGrams: Long, basisWeightGrams: Long): Long {
+        require(totalCostRial >= 0 && partWeightGrams >= 0 && basisWeightGrams > 0)
+        val denominator = BigInteger.valueOf(basisWeightGrams)
+        val numerator = BigInteger.valueOf(totalCostRial).multiply(BigInteger.valueOf(partWeightGrams))
+        return numerator.add(denominator.divide(BigInteger.valueOf(2L))).divide(denominator).longValueExact()
+    }
+
+    /** Full purchase cost includes unloading, which is added after the goods amount is rounded to rials. */
+    fun purchaseCostRial(weightGrams: Long, pricePerKgRial: Long, unloadingCostRial: Long): Long {
+        require(unloadingCostRial >= 0)
+        return Math.addExact(purchaseGoodsAmountRial(weightGrams, pricePerKgRial), unloadingCostRial)
     }
 
     /** نرخ درصد با دو رقم اعشار: 500 یعنی 5.00 درصد. */
