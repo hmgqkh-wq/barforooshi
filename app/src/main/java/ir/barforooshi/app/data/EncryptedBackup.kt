@@ -18,7 +18,7 @@ import javax.crypto.spec.GCMParameterSpec
 object EncryptedBackup {
     private const val KEY_ALIAS = "barforooshi_backup_aes_v1"
     private const val MAX_BACKUP_BYTES = 200 * 1024 * 1024
-    private const val SUPPORTED_ROOM_VERSION = 11
+    private val SUPPORTED_ROOM_VERSIONS = setOf(10, 11)
     private val MAGIC = byteArrayOf(0x42, 0x46, 0x42, 0x4B, 0x01)
 
     fun export(context: Context, destination: Uri) {
@@ -99,7 +99,7 @@ object EncryptedBackup {
             db.rawQuery("PRAGMA integrity_check", null).use { c ->
                 require(c.moveToFirst() && c.getString(0) == "ok") { "سلامت پایگاه داده تأیید نشد." }
             }
-            require(db.version == SUPPORTED_ROOM_VERSION) { "نسخه پایگاه داده این پشتیبان با نسخه فعلی برنامه سازگار نیست." }
+            require(db.version in SUPPORTED_ROOM_VERSIONS) { "نسخه پایگاه داده این پشتیبان با نسخه فعلی برنامه سازگار نیست." }
             val required = setOf("persons", "cargo_files", "inventory_movements", "sales", "sale_returns", "journal_entries", "journal_lines", "accounts")
             val actual = mutableSetOf<String>()
             db.rawQuery("SELECT name FROM sqlite_master WHERE type='table'", null).use { c ->
