@@ -186,7 +186,13 @@ abstract class AppDatabase : RoomDatabase() {
 
         /** Flushes Room's WAL before a consistent file-level backup. */
         fun checkpointForBackup() {
-            INSTANCE?.query("PRAGMA wal_checkpoint(FULL)", null)?.use { /* consume result */ }
+            INSTANCE?.query("PRAGMA wal_checkpoint(FULL)", null)?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    check(cursor.getInt(0) == 0) {
+                        "پایگاه داده در حال استفاده است؛ تهیه پشتیبان کامل نشد. کمی بعد دوباره تلاش کنید."
+                    }
+                }
+            }
         }
 
         /** Closes Room before a validated backup replaces the database file. */
