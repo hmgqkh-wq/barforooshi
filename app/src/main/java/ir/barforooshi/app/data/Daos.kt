@@ -206,18 +206,22 @@ abstract class OperationsDao {
         require(netWeightGrams > 0) { "وزن خالص باید بیشتر از صفر باشد." }
         require(grossWeightGrams >= tareWeightGrams) { "وزن ناخالص نمی‌تواند کمتر از وزن خالی باشد." }
         require(grossWeightGrams - tareWeightGrams == netWeightGrams) { "وزن خالص با تفاضل ناخالص و خالی برابر نیست." }
+        require(stage == "ORIGIN" || stage == "DESTINATION") { "مرحله باسکول باید مبدأ یا مقصد باشد." }
         val cargo = getCargo(cargoId) ?: error("پرونده بار پیدا نشد.")
         if (itemId != null) require(getCargoItems(cargoId).any { it.id == itemId }) { "ردیف کالا متعلق به این پرونده نیست." }
         insertWeighingInternal(WeighingEntity(
             cargoFileId = cargoId, itemId = itemId, stage = stage, grossWeightGrams = grossWeightGrams,
             tareWeightGrams = tareWeightGrams, netWeightGrams = netWeightGrams, ticketNumber = ticketNumber
         ))
-        insertMovement(InventoryMovementEntity(
-            cargoFileId = cargoId, itemId = itemId, movementType = "IN", weightGrams = netWeightGrams,
-            note = "ورود بار - باسکول $ticketNumber"
-        ))
-        insertAudit(AuditLogEntity(entityType = "CARGO", entityId = cargoId, action = "INTAKE",
-            detail = "ثبت ورود ${netWeightGrams} گرم برای پرونده ${cargo.fileNumber}"))
+        // هر دو توزین در جدول باسکول ثبت می‌شوند؛ موجودی فقط با توزین مقصد افزایش می‌یابد.
+        if (stage == "DESTINATION") {
+            insertMovement(InventoryMovementEntity(
+                cargoFileId = cargoId, itemId = itemId, movementType = "IN", weightGrams = netWeightGrams,
+                note = "ورود بار - باسکول مقصد $ticketNumber"
+            ))
+        }
+        insertAudit(AuditLogEntity(entityType = "CARGO", entityId = cargoId, action = "WEIGHING",
+            detail = "ثبت توزین ${if (stage == "ORIGIN") "مبدأ" else "مقصد"} با وزن خالص ${netWeightGrams} گرم برای پرونده ${cargo.fileNumber}"))
     }
 
     @Insert
