@@ -20,7 +20,8 @@ object FinancialRules {
                     ch in '۰'..'۹' -> append(('0'.code + ch.code - '۰'.code).toChar())
                     ch in '٠'..'٩' -> append(('0'.code + ch.code - '٠'.code).toChar())
                     ch == '٫' -> append('.')
-                    ch == '٬' || ch == ',' || ch == '،' || ch.isWhitespace() -> Unit
+                    ch == ',' || ch == '،' -> append('.')
+                    ch == '٬' || ch.isWhitespace() -> Unit
                     else -> append(ch)
                 }
             }
