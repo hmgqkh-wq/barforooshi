@@ -18,13 +18,14 @@ import javax.crypto.spec.GCMParameterSpec
 object EncryptedBackup {
     private const val KEY_ALIAS = "barforooshi_backup_aes_v1"
     private const val MAX_BACKUP_BYTES = 200 * 1024 * 1024
-    private const val SUPPORTED_ROOM_VERSION = 10
+    private const val SUPPORTED_ROOM_VERSION = 11
     private val MAGIC = byteArrayOf(0x42, 0x46, 0x42, 0x4B, 0x01)
 
     fun export(context: Context, destination: Uri) {
         AppDatabase.checkpointForBackup()
         val databaseFile = context.getDatabasePath("barforooshi.db")
         require(databaseFile.exists()) { "فایل پایگاه داده پیدا نشد." }
+        require(databaseFile.length() in 1..MAX_BACKUP_BYTES.toLong()) { "اندازه پایگاه داده معتبر نیست." }
         val plain = databaseFile.readBytes()
         require(plain.isNotEmpty() && plain.size <= MAX_BACKUP_BYTES) { "اندازه پایگاه داده معتبر نیست." }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
@@ -41,8 +42,19 @@ object EncryptedBackup {
 
     /** Validates the authenticated SQLite payload before replacing the live DB. */
     fun restore(context: Context, source: Uri) {
-        val encryptedBytes = context.contentResolver.openInputStream(source)?.use { it.readBytes() }
-            ?: error("خواندن فایل پشتیبان ممکن نیست.")
+        val encryptedBytes = context.contentResolver.openInputStream(source)?.use { input ->
+            val output = java.io.ByteArrayOutputStream()
+            val buffer = ByteArray(8 * 1024)
+            var total = 0
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                total = Math.addExact(total, count)
+                require(total <= MAX_BACKUP_BYTES + 128) { "اندازه فایل پشتیبان بیش از حد مجاز است." }
+                output.write(buffer, 0, count)
+            }
+            output.toByteArray()
+        } ?: error("خواندن فایل پشتیبان ممکن نیست.")
         require(encryptedBytes.size in 32..(MAX_BACKUP_BYTES + 128)) { "اندازه فایل پشتیبان معتبر نیست." }
         val plain = DataInputStream(encryptedBytes.inputStream()).use { input ->
             val magic = ByteArray(MAGIC.size); input.readFully(magic)
