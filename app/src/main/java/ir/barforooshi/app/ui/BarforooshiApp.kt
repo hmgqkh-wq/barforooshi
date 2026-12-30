@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import ir.barforooshi.app.data.*
+import ir.barforooshi.app.domain.FinancialRules
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -898,22 +899,24 @@ private fun IntakeScreen(db: AppDatabase, cargos: List<CargoFileEntity>, modifie
         OutlinedTextField(ticket, { ticket = it }, label = { Text("شماره قبض باسکول") }, modifier = Modifier.fillMaxWidth().height(56.dp))
         OutlinedTextField(gross, { gross = it }, label = { Text("وزن ناخالص (کیلوگرم)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth().height(56.dp))
         OutlinedTextField(tare, { tare = it }, label = { Text("وزن خالی (کیلوگرم)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth().height(56.dp))
-        val net = (gross.toDoubleOrNull() ?: 0.0) - (tare.toDoubleOrNull() ?: 0.0)
-        Text("وزن خالص محاسبه‌شده: ${"%.3f".format(net.coerceAtLeast(0.0))} کیلوگرم")
+        val grossGramsPreview = FinancialRules.kilogramsToGrams(gross) ?: 0L
+        val tareGramsPreview = FinancialRules.kilogramsToGrams(tare) ?: 0L
+        val netGramsPreview = (grossGramsPreview - tareGramsPreview).coerceAtLeast(0L)
+        Text("وزن خالص محاسبه‌شده: ${"%.3f".format(netGramsPreview / 1000.0)} کیلوگرم")
         Button(onClick = {
             val id = cargoId
-            val g = gross.toDoubleOrNull()
-            val t = tare.toDoubleOrNull()
+            val g = FinancialRules.kilogramsToGrams(gross)
+            val t = FinancialRules.kilogramsToGrams(tare)
             if (id == null) message = "پرونده را انتخاب کنید."
             else if (cargoItems.isNotEmpty() && itemId == null) message = "نوع کالا را انتخاب کنید."
-            else if (g == null || t == null || g <= 0 || t < 0 || g < t) message = "وزن‌ها را صحیح وارد کنید."
+            else if (g == null || t == null || g <= 0 || t < 0 || g < t) message = "وزن‌ها را حداکثر تا سه رقم اعشار و به‌صورت معتبر وارد کنید."
             else scope.launch {
                 runCatching {
                     db.operationsDao().recordIntake(
                         cargoId = id,
-                        netWeightGrams = ((g - t) * 1000).toLong(),
-                        grossWeightGrams = (g * 1000).toLong(),
-                        tareWeightGrams = (t * 1000).toLong(),
+                        netWeightGrams = g - t,
+                        grossWeightGrams = g,
+                        tareWeightGrams = t,
                         stage = stage, ticketNumber = ticket.trim(), itemId = itemId
                     )
                 }.onSuccess { message = "ورود بار ثبت شد."; gross = ""; tare = ""; ticket = "" }
@@ -944,12 +947,12 @@ private fun LossScreen(db: AppDatabase, cargos: List<CargoFileEntity>, modifier:
         OutlinedTextField(note, { note = it }, label = { Text("توضیحات") }, modifier = Modifier.fillMaxWidth().height(56.dp))
         Button(onClick = {
             val id = cargoId
-            val kg = loss.toDoubleOrNull()
+            val grams = FinancialRules.kilogramsToGrams(loss)
             if (id == null) message = "پرونده را انتخاب کنید."
             else if (cargoItems.isNotEmpty() && itemId == null) message = "نوع کالا را انتخاب کنید."
-            else if (kg == null || kg <= 0) message = "مقدار افت معتبر نیست."
+            else if (grams == null || grams <= 0) message = "مقدار افت معتبر نیست؛ حداکثر سه رقم اعشار وارد کنید."
             else scope.launch {
-                runCatching { db.operationsDao().recordLoss(id, (kg * 1000).toLong(), note, itemId) }
+                runCatching { db.operationsDao().recordLoss(id, grams, note, itemId) }
                     .onSuccess { message = "افت از موجودی قابل فروش کسر شد."; loss = "" }
                     .onFailure { message = it.message ?: "خطا در ثبت افت" }
             }
@@ -1025,22 +1028,22 @@ private fun PurchaseScreen(db: AppDatabase, cargos: List<CargoFileEntity>, modif
         OutlinedTextField(weight, { weight = it }, label = { Text("وزن خرید (کیلوگرم)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth().height(56.dp))
         OutlinedTextField(price, { price = it }, label = { Text("فی خرید هر کیلوگرم (ریال)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth().height(56.dp))
         OutlinedTextField(unloading, { unloading = it }, label = { Text("هزینه تخلیه همین کالا (ریال)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth().height(56.dp))
-        val w = weight.toDoubleOrNull() ?: 0.0
+        val wGrams = FinancialRules.kilogramsToGrams(weight) ?: 0L
         val p = price.toLongOrNull() ?: 0L
         val u = unloading.toLongOrNull() ?: 0L
-        val estimate = (w * p + u).toLong()
+        val estimate = runCatching { FinancialRules.purchaseCostRial(wGrams, p, u) }.getOrDefault(0L)
         Text("بهای تمام‌شده برآوردی این کالا: ${estimate} ریال")
         Button(onClick = {
             val cid = cargoId
             val iid = itemId
-            val kg = weight.toDoubleOrNull()
+            val grams = FinancialRules.kilogramsToGrams(weight)
             val unit = price.toLongOrNull()
             val unload = unloading.toLongOrNull()
             if (cid == null || iid == null) message = "پرونده و ردیف کالا را انتخاب کنید."
-            else if (kg == null || kg <= 0 || unit == null || unit <= 0 || unload == null || unload < 0) message = "وزن، فی و هزینه تخلیه را صحیح وارد کنید."
+            else if (grams == null || grams <= 0 || unit == null || unit <= 0 || unload == null || unload < 0) message = "وزن (حداکثر سه رقم اعشار)، فی و هزینه تخلیه را صحیح وارد کنید."
             else scope.launch {
                 runCatching {
-                    db.operationsDao().recordItemPurchase(cid, iid, (kg * 1000).toLong(), unit, unload, "PUR-${System.currentTimeMillis()}")
+                    db.operationsDao().recordItemPurchase(cid, iid, grams, unit, unload, "PUR-${System.currentTimeMillis()}")
                 }.onSuccess { message = "خرید این کالا ثبت شد."; weight = ""; price = ""; unloading = "0" }
                  .onFailure { message = it.message ?: "خطا در ثبت خرید" }
             }
@@ -1072,25 +1075,25 @@ private fun SalesScreen(db: AppDatabase, people: List<PersonEntity>, cargos: Lis
         OutlinedTextField(saleNumber, { saleNumber = it }, label = { Text("شماره فاکتور") }, modifier = Modifier.fillMaxWidth().height(56.dp))
         OutlinedTextField(weight, { weight = it }, label = { Text("وزن فروش (کیلوگرم)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth().height(56.dp))
         OutlinedTextField(price, { price = it }, label = { Text("قیمت فروش هر کیلو (ریال)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth().height(56.dp))
-        val kg = weight.toDoubleOrNull() ?: 0.0
+        val gramsPreview = FinancialRules.kilogramsToGrams(weight) ?: 0L
         val unit = price.toLongOrNull() ?: 0L
-        val total = (kg * unit).toLong()
+        val total = runCatching { FinancialRules.purchaseGoodsAmountRial(gramsPreview, unit) }.getOrDefault(0L)
         Text("مبلغ کل فاکتور: $total ریال")
         Button(onClick = {
             val cid = cargoId
             val bid = buyerId
-            val w = weight.toDoubleOrNull()
+            val grams = FinancialRules.kilogramsToGrams(weight)
             val pr = price.toLongOrNull()
             if (cid == null || bid == null) message = "پرونده بار و خریدار را انتخاب کنید."
             else if (cargoItems.isNotEmpty() && itemId == null) message = "نوع کالا را انتخاب کنید."
-            else if (saleNumber.isBlank() || w == null || w <= 0 || pr == null || pr <= 0) message = "شماره، وزن و قیمت فروش معتبر نیست."
+            else if (saleNumber.isBlank() || grams == null || grams <= 0 || pr == null || pr <= 0) message = "شماره، وزن (حداکثر سه رقم اعشار) و قیمت فروش معتبر نیست."
             else scope.launch {
                 runCatching {
-                    val amount = (w * pr).toLong()
+                    val amount = FinancialRules.purchaseGoodsAmountRial(grams, pr)
                     db.operationsDao().recordSale(
                         SaleEntity(
                             saleNumber = saleNumber.trim(), cargoFileId = cid, buyerPersonId = bid, itemId = itemId,
-                            soldWeightGrams = (w * 1000).toLong(), unitPriceRialPerKg = pr,
+                            soldWeightGrams = grams, unitPriceRialPerKg = pr,
                             grossAmountRial = amount
                         ),
                         "J-SALE-${System.currentTimeMillis()}", "فروش شماره $saleNumber"
@@ -1137,13 +1140,13 @@ private fun ReturnScreen(db: AppDatabase, modifier: Modifier = Modifier) {
         OutlinedTextField(note, { note = it }, label = { Text("توضیحات") }, modifier = Modifier.fillMaxWidth().height(56.dp))
         Button(onClick = {
             val id = saleId
-            val kg = weight.toDoubleOrNull()
+            val grams = FinancialRules.kilogramsToGrams(weight)
             val rial = amount.toLongOrNull()
-            if (id == null || kg == null || kg <= 0 || rial == null || rial <= 0) message = "فاکتور، وزن و مبلغ برگشتی را صحیح وارد کنید."
+            if (id == null || grams == null || grams <= 0 || rial == null || rial <= 0) message = "فاکتور، وزن برگشتی (حداکثر سه رقم اعشار) و مبلغ را صحیح وارد کنید."
             else scope.launch {
                 runCatching {
                     db.operationsDao().recordSaleReturn(
-                        id, (kg * 1000).toLong(), rial,
+                        id, grams, rial,
                         "J-RET-${System.currentTimeMillis()}", note
                     )
                 }.onSuccess { message = "برگشت ثبت شد؛ موجودی اصلاح شد و مبنای حق‌العمل تغییر نکرد." ; weight = ""; amount = "" }
