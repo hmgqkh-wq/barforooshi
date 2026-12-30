@@ -118,6 +118,11 @@ jobs:
           set -euo pipefail
           gradle tasks --no-daemon --stacktrace >/dev/null
 
+      - name: Run Unit Tests
+        run: |
+          set -euo pipefail
+          gradle testDebugUnitTest --stacktrace --no-daemon
+
       - name: Build Debug APK
         run: |
           set -euo pipefail

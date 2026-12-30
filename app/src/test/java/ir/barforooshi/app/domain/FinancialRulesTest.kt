@@ -5,6 +5,33 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class FinancialRulesTest {
+
+    @Test fun kilogramsConvertToExactIntegerGrams() {
+        assertEquals(1_250L, FinancialRules.kilogramsToGrams("1.250"))
+        assertEquals(1_250L, FinancialRules.kilogramsToGrams("۱٫۲۵۰"))
+        assertEquals(1_250L, FinancialRules.kilogramsToGrams("١.٢٥٠"))
+        assertEquals(1_250L, FinancialRules.kilogramsToGrams("1,250"))
+        assertEquals(null, FinancialRules.kilogramsToGrams("1.0001"))
+        assertEquals(null, FinancialRules.kilogramsToGrams("-1"))
+        assertEquals(null, FinancialRules.kilogramsToGrams("abc"))
+    }
+
+    @Test fun purchaseAndAllocatedCostsUseExactIntegerArithmetic() {
+        assertEquals(1_500L, FinancialRules.purchaseGoodsAmountRial(1_000L, 1_500L))
+        assertEquals(1L, FinancialRules.purchaseGoodsAmountRial(1L, 500L))
+        assertEquals(333L, FinancialRules.proportionalCostRial(1_000L, 1L, 3L))
+        assertEquals(500L, FinancialRules.proportionalCostRial(1_000L, 1L, 2L))
+        assertThrows(ArithmeticException::class.java) {
+            FinancialRules.proportionalCostRial(Long.MAX_VALUE, Long.MAX_VALUE, 1L)
+        }
+    }
+
+    @Test fun purchaseCostRejectsOverflowWhenAddingUnloading() {
+        assertThrows(ArithmeticException::class.java) {
+            FinancialRules.purchaseCostRial(1_000L, Long.MAX_VALUE, 1L)
+        }
+    }
+
     @Test fun commissionUsesInitialSalesBasis() {
         assertEquals(5_000L, FinancialRules.commissionRial(100_000L, 500))
         assertEquals(5_000L, FinancialRules.commissionRial(100_000L, 500))
